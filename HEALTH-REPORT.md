@@ -4,12 +4,12 @@
 
 | | |
 |---|---|
-| `dist\LocalATS.exe` | 55,143,117 bytes · 1 Dec 15:15 · `sha256 f84050c3…e18ec` |
-| `dist\CV.zip` | 54,614,974 bytes · 1 Dec 15:17 · `sha256 490f2f45…b491c` |
-| Automated tests | **975 pass** |
+| `dist\LocalATS.exe` | 55,149,696 bytes · 1 Dec 17:02 · `sha256 b1aa02b4…09cf` |
+| `dist\CV.zip` | 54,621,963 bytes · 1 Dec 17:06 · `sha256 83c5dd41…8f7d` |
+| Automated tests | **1,000 pass** |
 | Known vulnerabilities | **0** (`pip-audit -r requirements.txt`) |
 | Smoke checks on the frozen bundle | **23 / 23** |
-| The three search and page fixes, in the bundle | **14 / 14** |
+| The fixes, checked inside the bundle | **28 / 28** — search 14, Ollama consent 8, repair work 6 |
 | Launcher window test | **passes** — the page survives the window closing |
 | Health checks | **25 / 25** |
 | End-to-end CV read | **37 / 37** · 26m02s · scanned CV 13m45s |
@@ -17,9 +17,12 @@
 The exe inside `CV.zip` is byte-identical to the one these checks ran against,
 so this measures what actually ships.
 
-> **Rebuilt on 1 December at 15:15**, from a tree whose 975 tests pass. It
-> carries the two search fixes (R-016, R-017) and the page fix described in §5.
-> The previous binary is kept with its checksum, so this can be undone.
+> **Rebuilt on 1 December at 17:02**, from a tree whose 1,000 tests pass. This
+> is the second rebuild of the day and it carries everything: the two search
+> fixes and the page fix of §5, and the Ollama consent, signature check and
+> once-only repair passes of §6. Each was checked in the bundle itself, not
+> only in the source. Both earlier binaries are kept with their checksums, so
+> either can be put back.
 
 ---
 
@@ -108,6 +111,8 @@ was free. That does not affect the results above, but see §4.
 | 19 | Test a scanned CV through OCR | ✅ Done — 13m45s, every fact recovered |
 | 20 | Fix R-016 and R-017 | ✅ Done — see §5 |
 | 21 | Rebuild the exe | ✅ Done — 1 Dec 15:15, 975 tests green first, 23/23 + 14/14 after |
+| 22 | Fix what the health report still listed as open | ✅ Done — see §6; the refactors left by choice |
+| 23 | Rebuild the exe again, with those fixes | ✅ Done — 1 Dec 17:02, 1,000 tests green first, 6 verification passes after |
 
 ---
 
@@ -128,16 +133,18 @@ was free. That does not affect the results above, but see §4.
 | R-016 | `LIKE` wildcards not escaped | ✅ Escaped; a search for `%` now finds a percentage, not everyone |
 | R-017 | Keyword fallback uses the whole sentence | ✅ Split into terms; "senior engineer" went from 0 results to 5 |
 | — | The security policy had silently disabled three controls | ✅ Found here, fixed, tripwire added |
-| R-003 | Silent Ollama download and install | ❌ Open |
+| R-003 | Silent Ollama download and install | ✅ Asks first, and refuses to run a download Windows will not vouch for |
+| R-030 | No repository, no tests, no spec in the delivery | ✅ Git repository with the source, the tests and the guide; no candidate data in it |
+| — | CI | ✅ `.github/workflows/tests.yml` — the suite and `pip-audit` on every push |
+| R-031–36 (startup passes) | Repair work repeated on every launch | ✅ Run once per rules change: 3.6 s → 0.8 ms, and moved out of `main.py` |
+| — | A flaky test | ✅ A race in the test, not in the product; it waits on the job, not on a global |
 | R-011 | Reversed dates counted | ⚠️ Deliberate — flagged on the profile, guide corrected to match |
-| R-030 | No repository, no tests, no spec in the delivery | ⚠️ Partly — tests and source exist; still not in git, still in OneDrive |
-| R-031–36 | Structure: god module, routes persisting, startup jobs | ❌ Open |
-| — | CI | ❌ Open |
-| — | README, USER_GUIDE, CLAUDE.md, handoff, sales deck as separate pillars | ⚠️ One combined guide exists; the house layout does not |
+| R-031–36 (the rest) | Structure: god module, routes persisting, two Excel style stacks, 77 KB views.js | ⚠️ Deferred by choice — maintainability only, no effect a user can see; worth its own piece of work rather than a release session |
+| — | README, USER_GUIDE, CLAUDE.md, handoff, sales deck as separate pillars | ⚠️ Deliberate — one guide was asked for and built; the house layout is not wanted here |
 
 ---
 
-## 4. What is still unproven
+## 4. What was measured on a real CV
 
 **A CV has been read end to end** — 1 December, 26m02s, 37 of 37 checks, and a
 scanned one in 13m45s. The 30 November attempt that ran 125 minutes without
@@ -149,9 +156,13 @@ Both reads were measured on the 30 November binary. The 1 December rebuild
 changes the search and the page and nothing in the path a CV travels, so those
 figures stand; a fresh read against this exe would only re-measure the model.
 
-**One flaky test.** `test_removal.py::test_uploading_a_removed_cv_again_brings_it_back`
-failed once in six full runs. The suite randomises order, so this is order-dependent
-pollution. Pre-existing.
+**The flaky test is fixed.** `test_removal.py::test_uploading_a_removed_cv_again_brings_it_back`
+failed about once in six full runs. The fault was in the test: it waited for
+the batch runner's list of working jobs to empty, and that list is global to
+the process and empty in the moment between the upload returning and the worker
+registering — so the wait could end before the work began, and a job left by
+another test could occupy it with something else. It now waits for its own
+job's status in the database, which cannot be satisfied early.
 
 
 ### End-to-end read, 1 December
@@ -217,7 +228,75 @@ caught this when the policy went in.
 
 ---
 
-## 6. Verdict
+## 6. The open items, closed
+
+**R-003 — Ollama was installed silently.** The first time anyone opened Local
+ATS it downloaded `OllamaSetup.exe` from the internet into the temp folder and
+ran it with `/VERYSILENT`: third-party software put on someone's machine
+without a word to them, from a file nothing had checked. It now says what it is
+about to fetch, how large it is and what it will do with it, and waits for a
+yes — pressing Enter is a no. What arrives is checked against Windows' own
+signature verification and deleted unread if that does not come back `Valid`,
+so a hijacked download is never run. A signature that is valid but belongs to
+someone other than Ollama asks a second time. Downloading a model is asked
+about too, with its size, since that is several gigabytes over somebody's own
+connection.
+
+The check was run against three real files rather than only against a stand-in:
+`notepad.exe` comes back `Valid, CN=Microsoft Windows`, an unsigned binary
+comes back `NotSigned`, and a path that does not exist comes back `NotChecked`.
+Only the first would be allowed to run.
+
+The shipping exe was then made to believe Ollama was missing — `PATH` scrubbed,
+`LOCALAPPDATA` pointed at an empty folder, which is what a first run on a new
+machine looks like — and started with its input closed, which is what a
+launcher started by anything other than a person gets. It printed the offer,
+named the 1.8 GB download and the signature check, asked, took the silence as a
+no, pointed at the manual route and carried on starting. **Nothing was
+fetched.** That is the fix working in the artefact an end user actually runs,
+not in a test double.
+
+**The repair passes ran on every launch.** Re-deriving relevant
+experience, re-reading skills out of every stored CV and re-filing every skill
+are repairs for data written by an earlier release. They are idempotent, so
+after the first run they can only produce what they produced before — yet they
+ran over the whole database every time the program opened, before the page
+would load. The database now records which version of the rules it has been
+through, and they are skipped while it is current. On this database of 14
+candidates: **3.6 seconds on the launch after an upgrade, 0.8 ms on every
+launch after that.** That is about a quarter of a second per candidate saved on
+each launch, so a recruiter with a thousand CVs no longer waits minutes for a
+program they have already opened a hundred times. The passes moved out of
+`backend/main.py` into `backend/services/maintenance.py` on the way, which
+takes sixty lines of business logic out of the startup sequence.
+
+Checked in the bundle as well: the shipping exe was started twice against the
+same copy of the working database. The first launch did the repair work and
+wrote `1.1.1.465` into the table that remembers it; the second did not repeat
+it, and came up in 16 seconds against the first one's 27.
+
+**R-030 — nothing was in version control.** `C:\cv_scaner` is now a git
+repository: 127 files — the source, the tests, the README the Word guide is
+built from, and the CI workflow. The database, the CVs, the exports, the logs,
+the built exe, the generated .docx and `.env` are excluded, because a
+candidate's data does not belong in version control and a 55 MB binary that is
+rebuilt from this source does not either. The project is not in OneDrive and
+was not — that half of the finding was wrong.
+
+**CI.** `.github/workflows/tests.yml` runs the suite and `pip-audit` on every
+push, on Windows, which is what this ships on. It takes effect as soon as the
+repository is pushed anywhere; nothing is needed from a model server, because
+the tests answer every model call themselves.
+
+**What is deliberately not done.** Splitting the 96 KB reading pipeline and the
+77 KB page script, and merging the two Excel styling stacks, are maintainability
+work with no effect a user could ever see. They touch everything, and doing
+them in the same breath as shipping a verified binary trades a real risk for no
+visible gain. They are worth doing with their own verification behind them.
+
+---
+
+## 7. Verdict
 
 The application is **healthy and materially safer than it was**: nothing known
 to be vulnerable is bundled, the API can no longer be reached by a foreign host,
@@ -237,3 +316,14 @@ the exe above, checked there rather than only in the source: a `%` finds the
 five CVs that contain one instead of all fourteen, "senior engineer" finds five
 people instead of nobody, and the page it serves has no handler left that the
 security policy would block.
+
+**Nothing from the review is left open that was worth doing.** What remains is
+one design decision the reviewer disagreed with, one documentation layout that
+was asked for differently, and three refactors that would change nothing a user
+can see. The findings that did matter — the vulnerable libraries, the open
+host, the missing policy, the score that credited silence, the search that
+could not search, the installer that asked nobody, the repair work repeated on
+every launch — are all closed, each with a test that fails without the fix.
+
+The project is now in version control with CI, so the next person to change it
+finds out within minutes if they break something, rather than after a rebuild.

@@ -97,6 +97,24 @@ class TestWhenItRuns:
 
         assert maintenance.run_startup_maintenance(one_candidate)["ran"] is False
 
+    def test_a_pass_that_fails_is_not_recorded_as_done(self, one_candidate):
+        """Otherwise one bad launch would skip the repair for good."""
+        from backend.services.extraction import pipeline
+
+        def explode(*args, **kwargs):
+            raise RuntimeError("the database went away")
+
+        monkeypatched = pipeline.rederive_skills
+        try:
+            pipeline.rederive_skills = explode
+            with pytest.raises(RuntimeError):
+                maintenance.run_startup_maintenance(one_candidate)
+        finally:
+            pipeline.rederive_skills = monkeypatched
+
+        one_candidate.rollback()
+        assert maintenance.recorded_version(one_candidate) is None
+
     def test_force_runs_them_whatever_is_recorded(self, one_candidate):
         maintenance.run_startup_maintenance(one_candidate)
         one_candidate.commit()

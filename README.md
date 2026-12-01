@@ -104,6 +104,15 @@ That is the whole setup. Local ATS finds Ollama by itself. If you skip this
 step, the app still opens and you can browse candidates already read, but it
 cannot read new CVs and will tell you so clearly.
 
+**If you would rather not do it by hand**, open Local ATS without installing
+anything: it offers to do both steps for you. It shows what it would download,
+from where and how large it is, and waits to be told to go ahead — pressing
+Enter alone declines the Ollama installer, since that is a program being put on
+your computer. What it downloads is checked against Windows' own signature
+verification and deleted unread if Windows will not vouch for it. Saying no to
+either question leaves the app perfectly usable for everything except reading
+new CVs.
+
 > **Why this model?** Smaller models were tried and dropped. They invented
 > experience figures, skipped jobs and filed soft skills as technical ones often
 > enough that the time they saved was not worth the re-reading. Accuracy was
@@ -459,6 +468,7 @@ retention period.
 | A candidate is missing a skill on their CV | Check the review panel on the profile. Unusually written skills can be missed; the evidence links show what was read. |
 | Excel will not open the export | Close the file if it is already open, and check you have disk space. |
 | The browser shows a "Not Found" message | Another program is using the usual address. The app moves to a free one and prints it in its window — use that address. |
+| The first launch after an update is slow to open | Expected, once. A new version improves how CVs are read, so it brings the stored profiles up to the new rules — about a quarter of a second per candidate, without re-reading a single CV. Every launch after that skips it. |
 
 Section 32 has the full reference, including the settings each fix involves.
 
@@ -507,7 +517,7 @@ rather than a new discovery:
 | Skill matching | RapidFuzz |
 | Settings and validation | Pydantic 2 |
 | Packaging | PyInstaller, one file, no installer |
-| Tests | pytest — 975 automated tests |
+| Tests | pytest — 1,000 automated tests |
 
 ---
 
@@ -611,7 +621,7 @@ cv_scaner/
 │   ├── api/                  FastAPI routes and request models
 │   ├── core/                 config, logging, security, hardware detection
 │   ├── database/             engine, session, schema creation and migrations
-│   ├── models/               SQLAlchemy ORM entities (17 tables)
+│   ├── models/               SQLAlchemy ORM entities (22 tables)
 │   ├── schemas/              Pydantic contracts + JSON Schema for the model
 │   ├── prompts/              five separate prompt templates
 │   ├── services/
@@ -624,11 +634,13 @@ cv_scaner/
 │   │   ├── matching/         job descriptions, search, candidate detail, comparison
 │   │   ├── duplicate_detection/
 │   │   ├── excel/            workbook builder and export service
-│   │   └── batch/            batch runner with retry and cancellation
+│   │   ├── batch/            batch runner with retry and cancellation
+│   │   └── maintenance.py    repairs a stored database after a rules change
 │   └── main.py
 ├── frontend/                 dependency-free SPA (no CDN, no build step)
+├── .github/workflows/        the suite and pip-audit, on every push
 ├── scripts/                  synthetic CV generator
-├── tests/                    975 tests
+├── tests/                    1,000 tests
 ├── data/                     SQLite database and saved settings
 ├── cv_uploads/               default CV folder, includes generated samples
 ├── exports/                  generated Excel workbooks
@@ -643,6 +655,19 @@ matters that the page makes zero external requests: no CDN, no font server, no
 telemetry, and it works with the network cable pulled. There is no build step to
 break, and the API is plain REST, so a React rewrite later is a drop-in
 replacement rather than a migration.
+
+### Source control
+
+The project is a git repository. What is tracked is the source, the tests, the
+guide and the build definition — 127 files. What is not tracked, and must never
+be, is anything belonging to the people whose CVs have been read: the database,
+the CV folder, the exports and the logs, along with `.env` and the 55 MB exe
+that is built from this source. `.gitignore` holds the full list.
+
+`.github/workflows/tests.yml` runs the suite and the dependency audit on every
+push, on Windows, which is what this ships on. It needs no model server, and
+the tests that want something a clean machine has not got — Tesseract for a
+scan, Node for the page — skip themselves and say why.
 
 ---
 
@@ -1118,7 +1143,7 @@ Scan `cv_uploads/samples` to run the whole pipeline against them.
 python -m pytest tests/ -q
 ```
 
-975 tests, no model server needed: anything requiring a model response uses
+1,000 tests, no model server needed: anything requiring a model response uses
 a fake provider, and every test runs against a throwaway database.
 
 The bundled libraries are checked the same way, and this belongs in any build:
@@ -1147,6 +1172,8 @@ is the only thing that keeps that true.
 | `test_models.py` | Accuracy-first model choice for the hardware, only the two top models offered, the upgrade away from a weaker model, background downloads, download-and-use and switching to an installed model, thinking switched off, cut-off replies |
 | `test_settings.py` | Only changed settings are saved, and old saved defaults no longer shadow better ones |
 | `test_removal.py` | Removing a CV deletes the candidate and their stored text, a folder run does not bring it back, uploading it again does, and codes are never reused |
+| `test_maintenance.py` | The repairs a stored database gets after a rules change: that an upgrade still gets them, that an unchanged database is left alone, and that a skipped run does no work at all |
+| `test_launcher_model_bootstrap.py` | Which model the launcher settles on, the packaged build not handing its unpack folder to the server, and that nothing is downloaded or installed without being agreed to - including that an installer Windows will not vouch for is never run |
 
 The suite runs in a throwaway sandbox: it never reads your `.env` or saved
 settings, never opens your database, and never contacts your model server.
