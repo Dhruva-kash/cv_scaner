@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local ATS - AI CV Screening</title>
+  <meta name="description" content="Local-first AI CV screening and candidate comparison.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v=__BUILD__">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Local ATS</h1>
+        <span class="tag">AI CV screening &middot; runs on this machine</span>
+      </div>
+      <nav class="nav" id="nav"></nav>
+      <div class="sidebar-foot">
+        <div id="llm-status">
+          <div class="status-line"><span class="dot"></span><span>Checking model…</span></div>
+        </div>
+        <div style="margin-top:7px">No CV leaves this computer.</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">Dashboard</h2>
+          <div class="sub" id="page-sub"></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="btn-row" id="job-selector"></div>
+        <button class="theme-toggle" id="theme-toggle" title="Switch theme" aria-label="Switch theme">&#9790;</button>
+      </header>
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+
+  <div id="toasts"></div>
+
+  <!-- Load order matters: helpers, then charts, then views, then the shell,
+       which boots on DOMContentLoaded. -->
+  <script src="/static/js/api.js?v=__BUILD__"></script>
+  <script src="/static/js/charts.js?v=__BUILD__"></script>
+  <script src="/static/js/candidate.js?v=__BUILD__"></script>
+  <script src="/static/js/watch.js?v=__BUILD__"></script>
+  <script src="/static/js/views.js?v=__BUILD__"></script>
+  <script src="/static/js/app.js?v=__BUILD__"></script>
+</body>
+</html>

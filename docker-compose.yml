@@ -1,0 +1,77 @@
+# Local ATS - AI CV Screening
+#
+# Runs the application and an Ollama model server together, both on this
+# machine. No candidate data leaves the host: the only network traffic is
+# between these two containers.
+#
+#   docker compose up -d
+#   docker compose exec ollama ollama pull qwen3:8b
+#   open http://localhost:8000
+#
+# GPU note: the ollama service below is CPU-only by default. Uncomment the
+# `deploy` block to use an NVIDIA GPU (needs the NVIDIA container toolkit).
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: local-ats-ollama
+    restart: unless-stopped
+    ports:
+      # Bound to localhost so the model server is not exposed to your network.
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: local-ats
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      APP_HOST: "0.0.0.0"
+      APP_PORT: "8000"
+      LLM_PROVIDER: "ollama"
+      # Container-to-container, not localhost.
+      LLM_BASE_URL: "http://ollama:11434/v1"
+      LLM_MODEL: "${LLM_MODEL:-qwen3:8b}"
+      LLM_TIMEOUT: "${LLM_TIMEOUT:-7200}"
+      DATABASE_PATH: "/app/data/ats.db"
+      CV_DIRECTORY: "/app/cv_uploads"
+      EXPORT_DIRECTORY: "/app/exports"
+      LOG_DIRECTORY: "/app/logs"
+      PROCESSING_CONCURRENCY: "${PROCESSING_CONCURRENCY:-1}"
+    volumes:
+      # Database, exports and logs persist on the host.
+      - ./data:/app/data
+      - ./exports:/app/exports
+      - ./logs:/app/logs
+      # Mount your real CV folder read-only. Change the left side to your path.
+      - ./cv_uploads:/app/cv_uploads:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import httpx;httpx.get('http://localhost:8000/api/system/health',timeout=5)\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  ollama_models:

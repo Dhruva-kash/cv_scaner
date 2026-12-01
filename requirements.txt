@@ -1,0 +1,54 @@
+# Local ATS - AI CV Screening
+# Install with:  python -m pip install -r requirements.txt
+#
+# Everything here runs on the local machine. No package sends candidate data
+# anywhere; the only network call the application makes is to your own local
+# model server.
+
+# Audited with: python -m pip_audit -r requirements.txt --strict
+# pillow, python-multipart and starlette (via fastapi) carried 97 known
+# vulnerabilities at the versions first shipped. Keep this audit in the
+# build so it cannot happen again unnoticed.
+
+# --- Web framework ---------------------------------------------------------
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.34
+
+# --- Database --------------------------------------------------------------
+SQLAlchemy==2.0.52
+
+# --- Configuration and validation -----------------------------------------
+pydantic==2.9.2
+python-dotenv==1.2.3
+
+# --- HTTP client for the local model server -------------------------------
+httpx==0.28.1
+
+# --- Document parsing ------------------------------------------------------
+PyMuPDF==1.24.10          # PDF text extraction and page rasterising
+python-docx==1.2.0        # DOCX paragraphs, tables, headers and footers
+
+# --- OCR for scanned PDFs (optional but recommended) ----------------------
+# The Python package alone is not enough: install the Tesseract binary too.
+#   Windows  https://github.com/UB-Mannheim/tesseract/wiki
+#   macOS    brew install tesseract
+#   Linux    sudo apt install tesseract-ocr
+pytesseract==0.3.13
+pillow==13.0.0
+
+# --- Excel export ----------------------------------------------------------
+openpyxl==3.1.5
+
+# --- Matching and normalisation -------------------------------------------
+rapidfuzz==3.14.6         # fuzzy skill and name matching
+
+# --- Hardware diagnostics --------------------------------------------------
+psutil==7.2.2
+
+# --- Tests -----------------------------------------------------------------
+pytest==9.1.1
+
+# --- Optional --------------------------------------------------------------
+# striprtf==0.0.28        # higher-fidelity RTF parsing than the built-in stripper
+# paddleocr==2.7.3        # alternative OCR engine; large download

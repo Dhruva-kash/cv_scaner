@@ -1,0 +1,54 @@
+# Runs the test suite and the dependency audit on every push.
+#
+# Windows, because that is what Local ATS ships on: holding off sleep is a
+# Windows API, the packaging is a Windows exe, and the paths behave differently
+# anywhere else. Tests that need something the runner has not got - Tesseract
+# for reading a scan, Node for driving the page - skip themselves and say so.
+#
+# Nothing here needs a model server: the suite answers every model call from a
+# fake provider.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Test suite
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run the suite
+        run: python -X utf8 -m pytest -q
+
+  audit:
+    name: Known vulnerabilities
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install pip-audit
+        run: python -m pip install --upgrade pip && pip install pip-audit
+
+      # A separate job, so a newly published vulnerability in a dependency
+      # shows up on its own rather than looking like a broken test.
+      - name: Audit the pinned dependencies
+        run: pip-audit -r requirements.txt --strict

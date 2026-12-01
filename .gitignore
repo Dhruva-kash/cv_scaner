@@ -1,0 +1,33 @@
+# Local configuration and candidate data. Never commit these.
+.env
+data/
+exports/
+logs/
+cv_uploads/
+!cv_uploads/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Build output: the exe is 55 MB and is rebuilt from this source.
+build/
+dist/
+
+# Rebuilt from README.md with:  python scripts/build_guide.py
+Local ATS - Complete Guide.docx
+
+# Claude Code local settings, which may hold machine-specific permissions.
+.claude/settings.local.json
