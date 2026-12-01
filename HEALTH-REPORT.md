@@ -12,7 +12,7 @@
 | The fixes, checked inside the bundle | **28 / 28** — search 14, Ollama consent 8, repair work 6 |
 | Launcher window test | **passes** — the page survives the window closing |
 | Health checks | **25 / 25** |
-| End-to-end CV read | **37 / 37** · 26m02s · scanned CV 13m45s |
+| End-to-end CV read on this exe | **37 / 37** · 30m01s · scanned CV 13m45s on the previous build |
 
 The exe inside `CV.zip` is byte-identical to the one these checks ran against,
 so this measures what actually ships.
@@ -113,6 +113,7 @@ was free. That does not affect the results above, but see §4.
 | 21 | Rebuild the exe | ✅ Done — 1 Dec 15:15, 975 tests green first, 23/23 + 14/14 after |
 | 22 | Fix what the health report still listed as open | ✅ Done — see §6; the refactors left by choice |
 | 23 | Rebuild the exe again, with those fixes | ✅ Done — 1 Dec 17:02, 1,000 tests green first, 6 verification passes after |
+| 24 | Read one CV through the new exe | ✅ Done — 1 Dec 17:15, 30m01s, 37/37, identical results to the earlier build |
 
 ---
 
@@ -152,9 +153,15 @@ finishing was memory exhaustion, not software: the model held 2.6 GB resident
 where it needs about 8.8 GB and was paging weights per token. On the successful
 run it held 8,898 MB and finished faster than the 34-43 minute baseline.
 
-Both reads were measured on the 30 November binary. The 1 December rebuild
-changes the search and the page and nothing in the path a CV travels, so those
-figures stand; a fresh read against this exe would only re-measure the model.
+**The same CV has now been read on the shipping exe** — 1 December, 17:15,
+**30m01s**, 37 of 37 again, with the model holding 8,805 MB throughout. Every
+figure came back identical to the earlier run: the same 8.0 years, the same
+twelve skills, the same 91.3. That is what it should do, since this build
+changed the search, the page, the launcher and the startup and nothing in the
+path a CV travels — but it is now measured rather than reasoned.
+
+The scanned CV, 13m45s, was measured on the 30 November binary and the reading
+path has not changed since.
 
 **The flaky test is fixed.** `test_removal.py::test_uploading_a_removed_cv_again_brings_it_back`
 failed about once in six full runs. The fault was in the test: it waited for
@@ -165,19 +172,36 @@ another test could occupy it with something else. It now waits for its own
 job's status in the database, which cannot be satisfied early.
 
 
-### End-to-end read, 1 December
+### End-to-end read on the shipping exe, 1 December 17:15
+
+A new install: the exe copied into an empty folder with nothing beside it, then
+a job description, a CV, scoring, the profile, search, filtering and an export —
+the whole of what a recruiter does on their first day with it.
 
 | What it proves | Result |
 |---|---|
-| A .docx CV is read | **26m02s**, 37/37 checks |
-| Overlapping roles merged, not added | **8.0 years** — adding the three spans gives 8.6 |
-| Tools named only in experience bullets | Kubernetes, Terraform, PostgreSQL all found |
-| Scoring leaves out what the job never asked | industry and certifications at **0 weight**; the other four scaled to 100 |
+| A .docx CV is read | **30m01s**, 37/37 checks (36m23s including the job description) |
+| Contact details | Freya Lindholm · freya.lindholm@example.no · +47 412 88 907 · Oslo |
+| Current role and seniority | Senior Data Engineer at Nordic Freight AS · **Senior** |
+| Overlapping roles merged, not added | **8.0 years** — merged ≈7.8, double-counted would be ≈8.4 |
+| Tools named only in experience bullets | Kubernetes, PostgreSQL, Terraform all found |
+| Education ranked | MSc Computer Science first, BSc Informatics second |
+| Certification | AWS Certified Data Engineer – Associate |
+| Scoring leaves out what the job never asked | industry and certifications **not scored**; the other four scaled to carry the whole 100 |
 | The score itself | **91.3, Strong Match** |
-| Search, filter, Excel export | all pass |
+| Search, filter, Excel export | all pass · workbook 24,396 bytes with her score in it |
 
 The model listed five skills; the profile ended with twelve. The extra seven came
 from the CV's own text, which is the recall fix working on a real document.
+
+```
+skills          78.8% x 41.2 = 32.44
+experience     100.0% x 29.4 = 29.41
+seniority      100.0% x 17.6 = 17.65
+education      100.0% x 11.8 = 11.76
+industry       100.0% x  0.0 =  0.00   (the job asked nothing)
+certifications 100.0% x  0.0 =  0.00   (the job asked nothing)
+```
 
 
 ### A scanned CV, 1 December
