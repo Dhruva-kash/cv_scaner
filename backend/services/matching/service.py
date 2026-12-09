@@ -460,7 +460,7 @@ def explain_score(session: Session, candidate_id: int, job_id: int) -> Optional[
 def generate_gap_analysis(session: Session, candidate: Candidate, job: JobDescription) -> Optional[str]:
     """Optional qualitative fit narrative from the LLM (prompt 4)."""
     from backend.prompts.candidate_summary import build_gap_messages
-    from backend.services.extraction.pipeline import summarisable_facts
+    from backend.services.extraction.summaries import summarisable_facts
     from backend.services.llm.factory import get_provider
 
     explanation = explain_score(session, candidate.id, job.id)

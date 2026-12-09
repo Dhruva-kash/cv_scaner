@@ -27,7 +27,8 @@ from backend.models.entities import AuditLog, Candidate, ProcessingJob, Processi
 from backend.services.cv_parser.classify import maybe_a_letter_by_name, named_as_cover_letter
 from backend.services.cv_parser.dispatcher import scan_directory
 from backend.services.extraction.cover_letters import attach_pending_letters
-from backend.services.extraction.pipeline import ExtractionError, process_cv_file
+from backend.services.extraction.outcomes import ExtractionError
+from backend.services.extraction.pipeline import process_cv_file
 
 logger = get_logger(__name__)
 

@@ -72,7 +72,7 @@ def run_startup_maintenance(session: Session, *, force: bool = False) -> Dict[st
         logger.debug("Maintenance passes skipped: the database is already at %s.", version)
         return {"ran": False, "version": version, "reason": "already current"}
 
-    from backend.services.extraction.pipeline import (
+    from backend.services.extraction.persistence import (
         rederive_skills,
         refresh_relevant_experience,
         refresh_skill_categories,

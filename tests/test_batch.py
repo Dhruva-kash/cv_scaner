@@ -402,7 +402,7 @@ def test_cancelling_cuts_short_the_call_in_progress(temp_db, monkeypatch):
 def test_a_file_stopped_part_way_waits_for_retry_instead_of_failing(temp_db, tmp_path, monkeypatch):
     import threading
 
-    from backend.services.extraction.pipeline import ExtractionError
+    from backend.services.extraction.outcomes import ExtractionError
 
     cv = tmp_path / "cv.txt"
     cv.write_text(SAMPLE_CV_TEXT, encoding="utf-8")

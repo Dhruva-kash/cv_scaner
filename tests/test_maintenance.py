@@ -86,31 +86,31 @@ class TestWhenItRuns:
         maintenance.run_startup_maintenance(one_candidate)
         one_candidate.commit()
 
-        from backend.services.extraction import pipeline
+        from backend.services.extraction import persistence
 
         def refuse(*args, **kwargs):
             raise AssertionError("a pass ran on an unchanged database")
 
-        monkeypatch.setattr(pipeline, "refresh_relevant_experience", refuse)
-        monkeypatch.setattr(pipeline, "rederive_skills", refuse)
-        monkeypatch.setattr(pipeline, "refresh_skill_categories", refuse)
+        monkeypatch.setattr(persistence, "refresh_relevant_experience", refuse)
+        monkeypatch.setattr(persistence, "rederive_skills", refuse)
+        monkeypatch.setattr(persistence, "refresh_skill_categories", refuse)
 
         assert maintenance.run_startup_maintenance(one_candidate)["ran"] is False
 
     def test_a_pass_that_fails_is_not_recorded_as_done(self, one_candidate):
         """Otherwise one bad launch would skip the repair for good."""
-        from backend.services.extraction import pipeline
+        from backend.services.extraction import persistence
 
         def explode(*args, **kwargs):
             raise RuntimeError("the database went away")
 
-        monkeypatched = pipeline.rederive_skills
+        monkeypatched = persistence.rederive_skills
         try:
-            pipeline.rederive_skills = explode
+            persistence.rederive_skills = explode
             with pytest.raises(RuntimeError):
                 maintenance.run_startup_maintenance(one_candidate)
         finally:
-            pipeline.rederive_skills = monkeypatched
+            persistence.rederive_skills = monkeypatched
 
         one_candidate.rollback()
         assert maintenance.recorded_version(one_candidate) is None

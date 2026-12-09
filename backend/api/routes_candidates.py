@@ -195,7 +195,7 @@ def gap_analysis(
 def regenerate_summary(candidate_id: RowId, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """Rewrite the candidate summary, subject to the same grounding check."""
     from backend.models.entities import DataQualityFlag
-    from backend.services.extraction.pipeline import generate_summary, verify_summary
+    from backend.services.extraction.summaries import generate_summary, verify_summary
 
     candidate = db.get(Candidate, candidate_id)
     if candidate is None:

@@ -139,8 +139,9 @@ was free. That does not affect the results above, but see §4.
 | — | CI | ✅ `.github/workflows/tests.yml` — the suite and `pip-audit` on every push |
 | R-031–36 (startup passes) | Repair work repeated on every launch | ✅ Run once per rules change: 3.6 s → 0.8 ms, and moved out of `main.py` |
 | — | A flaky test | ✅ A race in the test, not in the product; it waits on the job, not on a global |
+| R-031–36 (structure) | 96 KB god module, 77 KB views.js, two Excel style stacks | ✅ Split into one module per stage and one file per view; one styling stack, with a tripwire against a second |
 | R-011 | Reversed dates counted | ⚠️ Deliberate — flagged on the profile, guide corrected to match |
-| R-031–36 (the rest) | Structure: god module, routes persisting, two Excel style stacks, 77 KB views.js | ⚠️ Deferred by choice — maintainability only, no effect a user can see; worth its own piece of work rather than a release session |
+| R-031–36 (routes persisting) | Route handlers commit, and three write a row themselves | ⚠️ Left — the route is the transaction boundary, which is where a commit belongs |
 | — | README, USER_GUIDE, CLAUDE.md, handoff, sales deck as separate pillars | ⚠️ Deliberate — one guide was asked for and built; the house layout is not wanted here |
 
 ---
@@ -312,15 +313,138 @@ push, on Windows, which is what this ships on. It takes effect as soon as the
 repository is pushed anywhere; nothing is needed from a model server, because
 the tests answer every model call themselves.
 
-**What is deliberately not done.** Splitting the 96 KB reading pipeline and the
-77 KB page script, and merging the two Excel styling stacks, are maintainability
-work with no effect a user could ever see. They touch everything, and doing
-them in the same breath as shipping a verified binary trades a real risk for no
-visible gain. They are worth doing with their own verification behind them.
+**What was deliberately left until after the release.** Splitting the 96 KB
+reading pipeline and the 77 KB page script, and merging the two Excel styling
+stacks, are maintainability work with no effect a user could ever see. They
+touch everything, and doing them in the same breath as shipping a verified
+binary would have traded a real risk for no visible gain. They were worth doing
+with their own verification behind them, which is what §7 is.
 
 ---
 
-## 7. Verdict
+## 7. The three structural refactors
+
+All three are done. None of them changes what the application computes: the
+work was carried out as **moves**, and that claim is checked rather than
+asserted — a script compared every definition before and after and found all 87
+of the pipeline's present, each in exactly one new module, character for
+character identical, and every one of the seven view files byte-identical to
+the lines it came from.
+
+### The 96 KB god module
+
+`backend/services/extraction/pipeline.py` was 2,268 lines and did everything
+from opening the file to writing the AI summary. It had six stages marked with
+banner comments, which is how a file that long stays readable at all, and they
+were the seams it has now been cut along:
+
+| Before | After |
+|---|---|
+| `pipeline.py` — 2,268 lines, 96,541 bytes | `pipeline.py` — 269 lines: the orchestration alone |
+| | `persistence.py` 618 · `employment_rows.py` 533 · `profile_fields.py` 220 |
+| | `education_rows.py` 186 · `summaries.py` 164 · `skill_rows.py` 129 |
+| | `evidence.py` 120 · `llm_extraction.py` 93 · `source_text.py` 48 |
+| | `documents.py` 44 · `outcomes.py` 31 |
+
+The import graph is the part that matters. Nothing reaches a row builder or a
+repair pass "through the pipeline" any more: `pipeline` is imported for
+`process_cv_file` and for nothing else, by one module and the tests. Four
+helpers that genuinely are shared between stages — flattening a line,
+recognising "present", and the two date-sanity checks — stopped being private
+and moved to `source_text.py`, so a sibling importing one is reading an
+intentional interface rather than reaching into another module's internals.
+
+One behaviour had to survive exactly: 27 tests replace the summary writer by
+patching `pipeline.generate_summary_from_extraction`. `process_cv_file` still
+resolves that name through its own module, so those tests needed no change and
+still prove what they proved.
+
+### The 77 KB page script
+
+`frontend/js/views.js` was 1,598 lines holding seven unrelated tabs. The
+sections were already marked, and the cross-references between them turned out
+to be two: the candidate toolbar calls `doExport`, and the comparison view
+calls `updateSelectionInfo`. So it is now one file per tab —
+`view-candidates.js` 553, `view-settings.js` 508, `view-jobs.js` 196,
+`view-compare.js` 135, `view-duplicates.js` 91, `view-exports.js` 87,
+`view-analytics.js` 34.
+
+The page loads plain scripts sharing one global scope, with no build step, and
+that has not changed: a view may still call another view's function, and
+nothing runs while a file is merely being loaded. The split did create one new
+way to get it wrong — write the file, forget the script tag, and the tab throws
+when somebody clicks it — so **a test now fails if a file in `frontend/js` is
+not loaded by `index.html`, or if the page asks for one that is not there.**
+The escaping harness no longer has a file list to keep up to date either: it
+finds the view files itself, so a view added later is exercised without anyone
+remembering.
+
+### The two Excel styling stacks
+
+The candidate database and the comparison report each declared their own
+palette, and they had drifted: three different blues for a heading, two greys
+for the same cell border, and `C6EFCE` meaning "excellent" in one workbook and
+"strongest candidate" in the other. Neither was wrong, which is exactly how
+duplicated style goes unnoticed — the disagreement is only visible to a
+recruiter who opens both downloads on the same afternoon.
+
+|  | Before | After |
+|---|---|---|
+| Style objects built outside `styles.py` | 63 | **1** (an alignment that varies per column) |
+| Colour literals outside `styles.py` | 59 | **0** |
+| Distinct colours, and times written | 25, written 59 times | 23, each written **once** |
+
+`backend/services/excel/styles.py` now holds the house style, with each colour
+named for what it *says* rather than for what it is, and the four things both
+workbooks do — write a cell with formula injection neutralised, style a header
+row, style a data cell, size the columns — written once instead of twice. The
+duplicated three-colour score scale, which appeared in full twice in the same
+file, is a function that returns a fresh rule, because one rule object attached
+to two sheets is a bug openpyxl does not warn about.
+
+**The one visible consequence, stated plainly:** the comparison workbook now
+uses the candidate database's blue, grey and title size instead of its own. Its
+semantic colours were kept apart on purpose — a requirement met and a
+requirement missing are still different shades, and a test asserts it — but a
+recruiter who knows the old comparison file will see a different blue in it.
+That is the point of merging them: the two files now read as one product.
+
+A tripwire holds the merge in place, in the style this codebase already uses
+for the escaping and the security policy: **a `Font`, `PatternFill`, `Border`,
+`Side` or `ColorScaleRule` built anywhere but `styles.py`, or a bare six-digit
+colour written outside it, fails the suite.** That is how the second stack would
+come back, so that is what is watched.
+
+### What was not done, and why
+
+`routes_candidates.py` and its neighbours still call `db.commit()`, and three
+route handlers still write a row themselves. Committing at the route is the
+transaction boundary, and that is where a transaction boundary belongs; moving
+it would be a different design, not a tidier version of this one. It is listed
+in §3 as left rather than closed.
+
+### What this was checked against
+
+**1,007 tests pass, nothing fails, nothing is skipped on this machine** — the
+1,000 that held the behaviour before, which went untouched, plus seven new ones
+that hold the new structure: the six styling tests and the one that fails if a
+file in `frontend/js` is not loaded by the page.
+
+The suite only drives the page's string builders, so the page itself was
+loaded as well, against a throwaway database so the real one was not opened.
+All twelve scripts load, every renderer and both cross-file callers are
+defined, each of the seven tabs draws its own content, and **the console is
+empty** — no error, no warning, nothing blocked by the security policy.
+
+**The exe has not been rebuilt for this.** `dist\CV.zip` was built on 1
+December from the tree as it stood then, and it is still a correct build: none
+of this changes what the application computes, which is the whole point of
+doing it as moves. The source and the binary have simply diverged, so the next
+rebuild will pick the refactor up.
+
+---
+
+## 8. Verdict
 
 The application is **healthy and materially safer than it was**: nothing known
 to be vulnerable is bundled, the API can no longer be reached by a foreign host,
@@ -341,13 +465,22 @@ five CVs that contain one instead of all fourteen, "senior engineer" finds five
 people instead of nobody, and the page it serves has no handler left that the
 security policy would block.
 
+**The structure has changed since too.** The three refactors that were left
+until after the release are done: the 96 KB reading pipeline is one module per
+stage, the 77 KB page script is one file per tab, and the two Excel styling
+stacks are one. All three were carried out as moves and checked as moves — every
+definition accounted for, character for character — so nothing the application
+computes was touched. The one thing a user could notice is that the comparison
+workbook now wears the same blue as the candidate database.
+
 **Nothing from the review is left open that was worth doing.** What remains is
 one design decision the reviewer disagreed with, one documentation layout that
-was asked for differently, and three refactors that would change nothing a user
-can see. The findings that did matter — the vulnerable libraries, the open
-host, the missing policy, the score that credited silence, the search that
-could not search, the installer that asked nobody, the repair work repeated on
-every launch — are all closed, each with a test that fails without the fix.
+was asked for differently, and the commit that lives at the route handler
+because that is where the transaction boundary belongs. The findings that did
+matter — the vulnerable libraries, the open host, the missing policy, the score
+that credited silence, the search that could not search, the installer that
+asked nobody, the repair work repeated on every launch — are all closed, each
+with a test that fails without the fix.
 
 The project is now in version control with CI, so the next person to change it
 finds out within minutes if they break something, rather than after a rebuild.

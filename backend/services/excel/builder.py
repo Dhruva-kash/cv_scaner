@@ -12,40 +12,40 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, PieChart, Reference
-from openpyxl.formatting.rule import CellIsRule, ColorScaleRule
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.formatting.rule import CellIsRule
+from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
-from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.worksheet import Worksheet
 
 from backend.core.config import get_settings
 from backend.core.logging_config import get_logger
-from backend.core.security import neutralise_formula, safe_join_list, sanitize_filename
+from backend.core.security import safe_join_list, sanitize_filename
+from backend.services.excel.styles import (
+    BAND_FILLS,
+    CELL_BORDER,
+    HEADER_FILL,
+    HEADER_FONT,
+    KPI_LABEL_FONT,
+    KPI_VALUE_FONT,
+    LABEL_FONT,
+    SECTION_FONT,
+    SUBTITLE_FONT,
+    TITLE_FONT,
+    WRAP_TOP,
+    add_table,
+    autosize,
+    safe_cell,
+    score_colour_scale,
+    write_header_row,
+)
 from backend.services.normalization.dates import format_duration
 
 logger = get_logger(__name__)
 
-HEADER_FILL = PatternFill("solid", fgColor="1F3864")
-HEADER_FONT = Font(color="FFFFFF", bold=True, size=10)
-TITLE_FONT = Font(bold=True, size=16, color="1F3864")
-SUBTITLE_FONT = Font(italic=True, size=9, color="595959")
-KPI_LABEL_FONT = Font(bold=True, size=10, color="1F3864")
-KPI_VALUE_FONT = Font(bold=True, size=20, color="1F3864")
-SECTION_FONT = Font(bold=True, size=12, color="1F3864")
-
-THIN = Side(style="thin", color="D0D0D0")
-CELL_BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
-
-BAND_FILLS = {
-    "Excellent": PatternFill("solid", fgColor="C6EFCE"),
-    "Strong": PatternFill("solid", fgColor="DDEBF7"),
-    "Moderate": PatternFill("solid", fgColor="FFEB9C"),
-    "Low": PatternFill("solid", fgColor="FFC7CE"),
-}
 
 def score_band(score: Optional[float]) -> str:
     if score is None:
@@ -59,40 +59,6 @@ def score_band(score: Optional[float]) -> str:
     return "Low"
 
 
-def _write_headers(sheet: Worksheet, headers: Sequence[str], row: int = 1) -> None:
-    for index, header in enumerate(headers, start=1):
-        cell = sheet.cell(row=row, column=index, value=header)
-        cell.fill = HEADER_FILL
-        cell.font = HEADER_FONT
-        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        cell.border = CELL_BORDER
-    sheet.row_dimensions[row].height = 30
-
-
-def _autosize(sheet: Worksheet, headers: Sequence[str], rows: Sequence[Sequence[Any]], cap: int = 46) -> None:
-    """Width from the widest value in each column, capped so the sheet stays usable."""
-    for index, header in enumerate(headers):
-        widest = len(str(header))
-        # Sampling the first 300 rows is enough and keeps large exports fast.
-        for row in rows[:300]:
-            if index < len(row) and row[index] is not None:
-                widest = max(widest, min(len(str(row[index])), cap + 20))
-        sheet.column_dimensions[get_column_letter(index + 1)].width = max(10, min(widest + 3, cap))
-
-
-def _add_table(sheet: Worksheet, name: str, headers: Sequence[str], row_count: int) -> None:
-    """Attach a real Excel table so the recruiter gets filter and sort controls."""
-    if row_count <= 0:
-        return
-    reference = f"A1:{get_column_letter(len(headers))}{row_count + 1}"
-    # Table names must be unique, alphanumeric, and cannot look like a reference.
-    table = Table(displayName=name, ref=reference)
-    table.tableStyleInfo = TableStyleInfo(
-        name="TableStyleMedium2", showRowStripes=True, showColumnStripes=False
-    )
-    sheet.add_table(table)
-
-
 def _write_sheet(
     workbook: Workbook,
     title: str,
@@ -104,20 +70,20 @@ def _write_sheet(
     wrap_columns: Sequence[int] = (),
 ) -> Worksheet:
     sheet = workbook.create_sheet(title=title[:31])
-    _write_headers(sheet, headers)
+    write_header_row(sheet, headers)
 
     for row_index, row in enumerate(rows, start=2):
         for column_index, value in enumerate(row, start=1):
-            cell = sheet.cell(row=row_index, column=column_index, value=neutralise_formula(value))
+            cell = safe_cell(sheet, row=row_index, column=column_index, value=value)
             cell.border = CELL_BORDER
             cell.alignment = Alignment(
                 vertical="top", wrap_text=column_index in wrap_columns
             )
 
-    _autosize(sheet, headers, rows)
+    autosize(sheet, headers, rows)
     sheet.freeze_panes = freeze
     if table_name:
-        _add_table(sheet, table_name, headers, len(rows))
+        add_table(sheet, table_name, headers, len(rows))
     elif rows:
         sheet.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{len(rows) + 1}"
     return sheet
@@ -225,11 +191,7 @@ def _format_main_sheet(sheet: Worksheet, row_count: int) -> None:
             sheet.cell(row=row, column=column).number_format = "0.0"
         sheet.conditional_formatting.add(
             f"{letter}2:{letter}{last}",
-            ColorScaleRule(
-                start_type="num", start_value=0, start_color="F8696B",
-                mid_type="num", mid_value=70, mid_color="FFEB84",
-                end_type="num", end_value=100, end_color="63BE7B",
-            ),
+            score_colour_scale(),
         )
 
     # Score band, so the workbook is not colour-dependent.
@@ -261,7 +223,7 @@ def _format_main_sheet(sheet: Worksheet, row_count: int) -> None:
         letter = get_column_letter(column)
         sheet.column_dimensions[letter].width = 40
         for row in range(2, last + 1):
-            sheet.cell(row=row, column=column).alignment = Alignment(wrap_text=True, vertical="top")
+            sheet.cell(row=row, column=column).alignment = WRAP_TOP
 
 
 # ---------------------------------------------------------------------------
@@ -316,7 +278,7 @@ def _build_dashboard(workbook: Workbook, candidates: List[Dict[str, Any]], conte
         current_row = row + (index // 5) * 3
         label_cell = sheet.cell(row=current_row, column=column, value=label)
         label_cell.font = KPI_LABEL_FONT
-        value_cell = sheet.cell(row=current_row + 1, column=column, value=neutralise_formula(value))
+        value_cell = safe_cell(sheet, row=current_row + 1, column=column, value=value)
         value_cell.font = KPI_VALUE_FONT
 
     # --- Distribution tables that back the charts ---------------------------
@@ -328,8 +290,8 @@ def _build_dashboard(workbook: Workbook, candidates: List[Dict[str, Any]], conte
         ("70-79 Moderate", sum(1 for s in scores if 70 <= s < 80)),
         ("Below 70 Low", sum(1 for s in scores if s < 70)),
     ]
-    sheet.cell(row=data_row + 1, column=1, value="Band").font = Font(bold=True)
-    sheet.cell(row=data_row + 1, column=2, value="Candidates").font = Font(bold=True)
+    sheet.cell(row=data_row + 1, column=1, value="Band").font = LABEL_FONT
+    sheet.cell(row=data_row + 1, column=2, value="Candidates").font = LABEL_FONT
     for offset, (label, count) in enumerate(bands, start=2):
         sheet.cell(row=data_row + offset, column=1, value=label)
         sheet.cell(row=data_row + offset, column=2, value=count)
@@ -358,8 +320,8 @@ def _build_dashboard(workbook: Workbook, candidates: List[Dict[str, Any]], conte
         ("8-12 yrs", lambda y: 8 <= y < 12),
         ("12+ yrs", lambda y: y >= 12),
     ]
-    sheet.cell(row=exp_row + 1, column=1, value="Range").font = Font(bold=True)
-    sheet.cell(row=exp_row + 1, column=2, value="Candidates").font = Font(bold=True)
+    sheet.cell(row=exp_row + 1, column=1, value="Range").font = LABEL_FONT
+    sheet.cell(row=exp_row + 1, column=2, value="Candidates").font = LABEL_FONT
     for offset, (label, predicate) in enumerate(ranges, start=2):
         sheet.cell(row=exp_row + offset, column=1, value=label)
         sheet.cell(row=exp_row + offset, column=2, value=sum(1 for y in experience if predicate(y)))
@@ -387,8 +349,8 @@ def _build_dashboard(workbook: Workbook, candidates: List[Dict[str, Any]], conte
     order = ["Strong Match", "Recommended", "Consider", "Low Match", "Not scored"]
     ordered = [(k, recommendations[k]) for k in order if k in recommendations]
 
-    sheet.cell(row=rec_row + 1, column=1, value="Recommendation").font = Font(bold=True)
-    sheet.cell(row=rec_row + 1, column=2, value="Candidates").font = Font(bold=True)
+    sheet.cell(row=rec_row + 1, column=1, value="Recommendation").font = LABEL_FONT
+    sheet.cell(row=rec_row + 1, column=2, value="Candidates").font = LABEL_FONT
     for offset, (label, count) in enumerate(ordered, start=2):
         sheet.cell(row=rec_row + offset, column=1, value=label)
         sheet.cell(row=rec_row + offset, column=2, value=count)
@@ -415,10 +377,10 @@ def _build_dashboard(workbook: Workbook, candidates: List[Dict[str, Any]], conte
             counts[skill["name"]] = counts.get(skill["name"], 0) + 1
     top_skills = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:15]
 
-    sheet.cell(row=skill_row + 1, column=1, value="Skill").font = Font(bold=True)
-    sheet.cell(row=skill_row + 1, column=2, value="Candidates").font = Font(bold=True)
+    sheet.cell(row=skill_row + 1, column=1, value="Skill").font = LABEL_FONT
+    sheet.cell(row=skill_row + 1, column=2, value="Candidates").font = LABEL_FONT
     for offset, (name, count) in enumerate(top_skills, start=2):
-        sheet.cell(row=skill_row + offset, column=1, value=neutralise_formula(name))
+        safe_cell(sheet, row=skill_row + offset, column=1, value=name)
         sheet.cell(row=skill_row + offset, column=2, value=count)
 
     if top_skills:
@@ -452,7 +414,12 @@ def _build_dashboard(workbook: Workbook, candidates: List[Dict[str, Any]], conte
     for index, candidate in enumerate(ranked, start=1):
         row_index = top_row + 1 + index
         sheet.cell(row=row_index, column=1, value=index)
-        sheet.cell(row=row_index, column=2, value=neutralise_formula(candidate.get("name") or candidate["candidate_code"]))
+        safe_cell(
+            sheet,
+            row=row_index,
+            column=2,
+            value=candidate.get("name") or candidate["candidate_code"],
+        )
         sheet.cell(row=row_index, column=3, value=round(candidate["score"]["overall_score"], 1))
         sheet.cell(row=row_index, column=4, value=candidate.get("total_experience_years"))
         sheet.cell(row=row_index, column=5, value=candidate["score"].get("recommendation"))
@@ -565,11 +532,7 @@ def build_workbook(
                 ats_sheet.cell(row=row, column=column).number_format = "0.0"
             ats_sheet.conditional_formatting.add(
                 f"{letter}2:{letter}{last}",
-                ColorScaleRule(
-                    start_type="num", start_value=0, start_color="F8696B",
-                    mid_type="num", mid_value=70, mid_color="FFEB84",
-                    end_type="num", end_value=100, end_color="63BE7B",
-                ),
+                score_colour_scale(),
             )
         band_letter = get_column_letter(4)
         for band, fill in BAND_FILLS.items():

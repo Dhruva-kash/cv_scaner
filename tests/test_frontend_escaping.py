@@ -64,6 +64,22 @@ def test_the_harness_drove_every_renderer(rendered):
             assert html != "", name
 
 
+def test_the_page_loads_every_script_there_is():
+    """A view in its own file is only a view if the page asks for it.
+
+    The views were one 77 KB file and are now one file each, so there is a new
+    way to get this wrong: write the file, forget the script tag, and the
+    functions it declares are simply not there when the tab is opened. Nothing
+    fails at startup - the tab just throws when somebody clicks it.
+    """
+    page = (BASE_DIR / "frontend" / "index.html").read_text(encoding="utf-8")
+    loaded = set(re.findall(r'src="/static/js/([\w.-]+\.js)', page))
+    on_disk = {path.name for path in JS_DIR.glob("*.js")}
+
+    assert on_disk - loaded == set(), "on disk but never loaded by the page"
+    assert loaded - on_disk == set(), "loaded by the page but not on disk"
+
+
 class TestNoRendererEmitsMarkup:
     """Each case is one renderer fed a hostile name, label, skill or degree."""
 
@@ -236,7 +252,7 @@ class TestNothingRunsFromAnAttribute:
 
     def test_the_row_leaves_its_own_controls_alone(self):
         """The guard that replaced those handlers, named class by class."""
-        source = (JS_DIR / "views.js").read_text(encoding="utf-8")
+        source = (JS_DIR / "view-candidates.js").read_text(encoding="utf-8")
         guard = re.search(r"if \(event\.target\.closest\(([^)]+)\)\) return;", source)
         assert guard, "the row click handler no longer declines clicks on its controls"
         for control in ("row-tools", "icon-link", "contact-link"):

@@ -628,19 +628,19 @@ cv_scaner/
 │   │   ├── cv_parser/        PDF, DOCX, TXT, RTF, folder scanning
 │   │   ├── ocr/              Tesseract / PaddleOCR / Windows built-in OCR
 │   │   ├── llm/              provider interface + Ollama, LM Studio, vLLM, llama.cpp
-│   │   ├── extraction/       the CV pipeline
+│   │   ├── extraction/       the CV pipeline, one module per stage
 │   │   ├── normalization/    dates, skills, education, seniority, validators
 │   │   ├── ats/              scoring engine and dashboard analytics
 │   │   ├── matching/         job descriptions, search, candidate detail, comparison
 │   │   ├── duplicate_detection/
-│   │   ├── excel/            workbook builder and export service
+│   │   ├── excel/            one styling stack, workbook builder, export service
 │   │   ├── batch/            batch runner with retry and cancellation
 │   │   └── maintenance.py    repairs a stored database after a rules change
 │   └── main.py
-├── frontend/                 dependency-free SPA (no CDN, no build step)
+├── frontend/                 dependency-free SPA (no CDN, no build step), one file per view
 ├── .github/workflows/        the suite and pip-audit, on every push
 ├── scripts/                  synthetic CV generator
-├── tests/                    1,000 tests
+├── tests/                    1,007 tests
 ├── data/                     SQLite database and saved settings
 ├── cv_uploads/               default CV folder, includes generated samples
 ├── exports/                  generated Excel workbooks
@@ -655,6 +655,42 @@ matters that the page makes zero external requests: no CDN, no font server, no
 telemetry, and it works with the network cable pulled. There is no build step to
 break, and the API is plain REST, so a React rewrite later is a drop-in
 replacement rather than a migration.
+
+### One module per stage
+
+Reading a CV was one 96 KB module, and the page was one 77 KB script. Both were
+coherent, and both had stopped being navigable: a change to how a degree's year
+is read meant scrolling past employment, skills, contact details, persistence
+and the summary writer to find it. They are now split along the seams that were
+already there.
+
+`backend/services/extraction/` — the stages the orchestrator runs in order:
+
+| Module | What it does |
+|---|---|
+| `pipeline.py` | The orchestration alone: `process_cv_file` and the cover-letter path |
+| `outcomes.py` | What a reading ends as — the error and the outcome record |
+| `documents.py` | Stage 1: parse the file, defang anything instruction-shaped |
+| `llm_extraction.py` | Stage 2: ask the model, validate the reply against the schema |
+| `employment_rows.py` | Stage 3a: roles, and the four ways a role is half-found |
+| `education_rows.py` | Stage 3b: qualifications, and which year a lone year is |
+| `skill_rows.py` | Stage 3c: skills, canonicalised and checked against the CV |
+| `profile_fields.py` | Stage 3d: contact, name, current role, claimed years |
+| `source_text.py` | Shared: flatten a line, recognise "present", catch a bad date |
+| `evidence.py` | Each stored fact traced back to the line of the CV it came from |
+| `persistence.py` | Stage 4: write the candidate, plus the repair passes |
+| `summaries.py` | Stage 5: the optional AI summary, and what rejects one |
+
+`frontend/js/` — one file per tab: `view-candidates.js`, `view-jobs.js`,
+`view-compare.js`, `view-analytics.js`, `view-duplicates.js`,
+`view-exports.js`, `view-settings.js`. They are plain scripts sharing one
+global scope, exactly as before, so a view may still call another's function;
+`index.html` loads each one, and a test fails if a file on disk is not loaded.
+
+`backend/services/excel/styles.py` — the house style for both workbooks. The
+candidate database and the comparison report each used to declare their own
+palette, and the two had drifted apart; every colour, font, fill and border is
+now named once, for what it says rather than for what it is.
 
 ### Source control
 
@@ -1143,7 +1179,7 @@ Scan `cv_uploads/samples` to run the whole pipeline against them.
 python -m pytest tests/ -q
 ```
 
-1,000 tests, no model server needed: anything requiring a model response uses
+1,007 tests, no model server needed: anything requiring a model response uses
 a fake provider, and every test runs against a throwaway database.
 
 The bundled libraries are checked the same way, and this belongs in any build:
@@ -1174,6 +1210,7 @@ is the only thing that keeps that true.
 | `test_removal.py` | Removing a CV deletes the candidate and their stored text, a folder run does not bring it back, uploading it again does, and codes are never reused |
 | `test_maintenance.py` | The repairs a stored database gets after a rules change: that an upgrade still gets them, that an unchanged database is left alone, and that a skipped run does no work at all |
 | `test_launcher_model_bootstrap.py` | Which model the launcher settles on, the packaged build not handing its unpack folder to the server, and that nothing is downloaded or installed without being agreed to - including that an installer Windows will not vouch for is never run |
+| `test_excel_styles.py` | That both workbooks keep using one styling stack: no font, fill, border or bare colour declared outside `styles.py`, the two header rows the same blue, and a requirement met still a different shade from one missing |
 
 The suite runs in a throwaway sandbox: it never reads your `.env` or saved
 settings, never opens your database, and never contacts your model server.

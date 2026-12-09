@@ -8,7 +8,7 @@
 
    Usage: node tests/frontend_harness.mjs <path-to-frontend/js>
    Prints one JSON object: { "case name": "<html>", ... } */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 
@@ -45,7 +45,16 @@ const sandbox = {
 sandbox.globalThis = sandbox;
 
 const context = vm.createContext(sandbox);
-for (const file of ['api.js', 'charts.js', 'candidate.js', 'views.js']) {
+/* The helpers, then every view file there is - found rather than listed, so a
+   view added later is exercised without anyone remembering to come here. The
+   shell (app.js) and the watcher (watch.js) are left out: they boot. */
+const files = [
+  'api.js',
+  'charts.js',
+  'candidate.js',
+  ...readdirSync(jsDir).filter((name) => name.startsWith('view-') && name.endsWith('.js')).sort(),
+];
+for (const file of files) {
   vm.runInContext(readFileSync(join(jsDir, file), 'utf8'), context, { filename: file });
 }
 

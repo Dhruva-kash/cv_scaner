@@ -18,7 +18,8 @@ from backend.models.entities import (
     SourceDocument,
     SourceEvidence,
 )
-from backend.services.extraction.pipeline import ExtractionError, process_cv_file
+from backend.services.extraction.outcomes import ExtractionError
+from backend.services.extraction.pipeline import process_cv_file
 from tests.conftest import SAMPLE_CV_TEXT, minimal_extraction
 
 
@@ -103,7 +104,7 @@ class TestSuccessfulExtraction:
         (6, "twenty-six years in retail", False),
     ])
     def test_a_stated_figure_must_appear_in_the_cv(self, claim, text, kept):
-        from backend.services.extraction.pipeline import _stated_years
+        from backend.services.extraction.profile_fields import _stated_years
 
         assert (_stated_years(claim, text) == claim) is kept
 
@@ -126,7 +127,7 @@ class TestSuccessfulExtraction:
         assert candidate.relevant_experience_years < candidate.total_experience_years
 
     def test_stored_relevant_figures_are_rederived_from_the_dates(self, db, cv_file, run_pipeline):
-        from backend.services.extraction.pipeline import refresh_relevant_experience
+        from backend.services.extraction.persistence import refresh_relevant_experience
 
         run_pipeline(cv_file)
         candidate = db.query(Candidate).one()
@@ -138,7 +139,7 @@ class TestSuccessfulExtraction:
         assert refresh_relevant_experience(db) == []
 
     def test_a_stored_same_job_flag_is_corrected_on_refresh(self, db, cv_file, run_pipeline):
-        from backend.services.extraction.pipeline import refresh_relevant_experience
+        from backend.services.extraction.persistence import refresh_relevant_experience
 
         run_pipeline(cv_file)
         candidate = db.query(Candidate).one()
@@ -203,7 +204,7 @@ class TestEducationYears:
     def rows(line: str, start_year=2016, graduation_year=None, degree="BSc Computer Science",
              institution="University of Lagos"):
         from backend.schemas.cv import CVExtraction
-        from backend.services.extraction.pipeline import _build_education_rows
+        from backend.services.extraction.education_rows import _build_education_rows
 
         payload = minimal_extraction()
         payload["education"] = [{
@@ -252,7 +253,7 @@ class TestEducationYears:
 
     def test_without_the_cv_text_the_model_reading_stands(self):
         from backend.schemas.cv import CVExtraction
-        from backend.services.extraction.pipeline import _build_education_rows
+        from backend.services.extraction.education_rows import _build_education_rows
 
         payload = minimal_extraction()
         payload["education"][0].update(start_year=2018, graduation_year=None)
@@ -274,7 +275,7 @@ class TestOpenEndedRoles:
     @staticmethod
     def role(start: str, line: str):
         from backend.schemas.cv import CVExtraction
-        from backend.services.extraction.pipeline import _build_employment_rows
+        from backend.services.extraction.employment_rows import _build_employment_rows
 
         payload = minimal_extraction()
         payload["experience"] = [{
@@ -311,7 +312,7 @@ class TestDatesTheModelLeftOut:
     @staticmethod
     def rows(cv_text, roles):
         from backend.schemas.cv import CVExtraction
-        from backend.services.extraction.pipeline import _build_employment_rows
+        from backend.services.extraction.employment_rows import _build_employment_rows
 
         payload = minimal_extraction()
         payload["experience"] = [{
@@ -355,7 +356,7 @@ class TestSameJobAtAnotherLevel:
     @staticmethod
     def relevance(titles_and_flags):
         from backend.schemas.cv import CVExtraction
-        from backend.services.extraction.pipeline import _build_employment_rows
+        from backend.services.extraction.employment_rows import _build_employment_rows
 
         payload = minimal_extraction()
         payload["experience"] = [{
@@ -393,7 +394,7 @@ class TestSameJobAtAnotherLevel:
     ("McDonald", "McDonald"),
 ])
 def test_a_name_in_capitals_is_shown_like_other_names(raw, shown):
-    from backend.services.extraction.pipeline import _display_name
+    from backend.services.extraction.profile_fields import _display_name
 
     assert _display_name(raw) == shown
 
@@ -409,7 +410,7 @@ def test_a_name_in_capitals_is_shown_like_other_names(raw, shown):
     ("Maria Garcia", "María García\nReferee: Mario Garcia, Acme", "María García"),
 ])
 def test_the_name_is_spelled_as_the_cv_spells_it(extracted, cv, stored):
-    from backend.services.extraction.pipeline import _name_as_written
+    from backend.services.extraction.profile_fields import _name_as_written
 
     assert _name_as_written(extracted, cv) == stored
 
@@ -420,7 +421,7 @@ class TestOddJobsAreNotRelevantExperience:
     @staticmethod
     def relevance(roles):
         from backend.schemas.cv import CVExtraction
-        from backend.services.extraction.pipeline import _build_employment_rows
+        from backend.services.extraction.employment_rows import _build_employment_rows
 
         payload = minimal_extraction()
         payload["experience"] = [{
@@ -454,7 +455,7 @@ class TestOddJobsAreNotRelevantExperience:
         ]) == [True, True]
 
     def test_a_stored_candidate_is_corrected_on_the_next_start(self, db, cv_file, run_pipeline):
-        from backend.services.extraction.pipeline import refresh_relevant_experience
+        from backend.services.extraction.persistence import refresh_relevant_experience
 
         payload = minimal_extraction()
         payload["experience"][1].update(
@@ -475,7 +476,7 @@ class TestOddJobsAreNotRelevantExperience:
 class TestToolsNamedOnlyInProse:
     def test_a_tool_from_an_experience_bullet_reaches_the_profile(self):
         from backend.schemas.cv import CVExtraction
-        from backend.services.extraction.pipeline import _build_skill_rows
+        from backend.services.extraction.skill_rows import _build_skill_rows
 
         payload = minimal_extraction()
         payload["skills"] = {"technical": ["Docker"]}
@@ -494,7 +495,7 @@ class TestToolsNamedOnlyInProse:
         # The sweep runs last, so a skill already found keeps the spelling the
         # CV used for it rather than the canonical name.
         from backend.schemas.cv import CVExtraction
-        from backend.services.extraction.pipeline import _build_skill_rows
+        from backend.services.extraction.skill_rows import _build_skill_rows
 
         payload = minimal_extraction()
         payload["skills"] = {"technical": ["SpringBoot"]}
@@ -507,7 +508,7 @@ class TestToolsNamedOnlyInProse:
 class TestCompoundSkills:
     def test_a_compound_skill_is_stored_as_its_parts(self):
         from backend.schemas.cv import CVExtraction
-        from backend.services.extraction.pipeline import _build_skill_rows
+        from backend.services.extraction.skill_rows import _build_skill_rows
 
         payload = minimal_extraction()
         payload["skills"] = {"technical": ["HTML / CSS", "CI/CD"], "programming_languages": ["Python, SQL"]}
@@ -518,7 +519,7 @@ class TestCompoundSkills:
 
     def test_skills_the_model_left_out_of_the_cvs_list_are_added(self):
         from backend.schemas.cv import CVExtraction
-        from backend.services.extraction.pipeline import _build_skill_rows
+        from backend.services.extraction.skill_rows import _build_skill_rows
 
         payload = minimal_extraction()
         payload["skills"] = {"technical": ["SAP S/4HANA", "ABAP", "SQL"]}
@@ -961,7 +962,7 @@ class TestFillingGapsOnStoredProfiles:
     def test_a_stored_profile_gets_the_dates_and_names_it_was_missing(
         self, db, tmp_path, run_pipeline
     ):
-        from backend.services.extraction.pipeline import fill_profile_gaps
+        from backend.services.extraction.persistence import fill_profile_gaps
 
         cv = tmp_path / "cv.txt"
         cv.write_text(
@@ -1006,7 +1007,7 @@ class TestStoredSkillsAreRefiled:
 
     def test_skills_move_to_the_category_that_fits_them(self, db, fake_provider, monkeypatch, tmp_path):
         from backend.models.entities import Skill
-        from backend.services.extraction.pipeline import refresh_skill_categories
+        from backend.services.extraction.persistence import refresh_skill_categories
 
         monkeypatch.setattr(
             "backend.services.extraction.pipeline.generate_summary_from_extraction",
@@ -1046,7 +1047,7 @@ class TestStoredSkillsAreRefiled:
     def test_skills_are_rebuilt_from_the_stored_text(self, db, fake_provider, monkeypatch, tmp_path):
         """A rule that improves reaches profiles already read, with no model call."""
         from backend.models.entities import Skill
-        from backend.services.extraction.pipeline import rederive_skills
+        from backend.services.extraction.persistence import rederive_skills
 
         monkeypatch.setattr(
             "backend.services.extraction.pipeline.generate_summary_from_extraction",
@@ -1165,7 +1166,7 @@ class TestStoredSkillsAreRefiled:
     ):
         """Nothing to rebuild from means a parsing problem, not a skill-less candidate."""
         from backend.models.entities import Candidate, Skill
-        from backend.services.extraction.pipeline import rederive_skills
+        from backend.services.extraction.persistence import rederive_skills
 
         monkeypatch.setattr(
             "backend.services.extraction.pipeline.generate_summary_from_extraction",
@@ -1198,7 +1199,7 @@ class TestStoredSkillsAreRefiled:
         self, db, fake_provider, monkeypatch, tmp_path
     ):
         from backend.models.entities import Candidate
-        from backend.services.extraction.pipeline import rederive_skills
+        from backend.services.extraction.persistence import rederive_skills
 
         monkeypatch.setattr(
             "backend.services.extraction.pipeline.generate_summary_from_extraction",
@@ -1218,7 +1219,7 @@ class TestStoredSkillsAreRefiled:
     def test_a_category_the_reading_settled_survives_a_restart(self, db, fake_provider, monkeypatch, tmp_path):
         """The re-filer runs at every launch; a guess from the wording must not win."""
         from backend.models.entities import Skill
-        from backend.services.extraction.pipeline import refresh_skill_categories
+        from backend.services.extraction.persistence import refresh_skill_categories
 
         monkeypatch.setattr(
             "backend.services.extraction.pipeline.generate_summary_from_extraction",
@@ -1254,7 +1255,7 @@ class TestStoredSkillsAreRefiled:
     def test_a_move_that_would_collide_is_left_alone(self, db, fake_provider, monkeypatch, tmp_path):
         """The same skill stored twice under two categories must not clash."""
         from backend.models.entities import Skill
-        from backend.services.extraction.pipeline import refresh_skill_categories
+        from backend.services.extraction.persistence import refresh_skill_categories
 
         monkeypatch.setattr(
             "backend.services.extraction.pipeline.generate_summary_from_extraction",

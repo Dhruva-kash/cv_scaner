@@ -40,13 +40,21 @@
 
   <div id="toasts"></div>
 
-  <!-- Load order matters: helpers, then charts, then views, then the shell,
-       which boots on DOMContentLoaded. -->
+  <!-- Load order matters: helpers, then charts, then one file per view, then
+       the shell, which boots on DOMContentLoaded. They are plain scripts
+       sharing one global scope, so a view may call another view's function;
+       nothing runs while a file is merely being loaded. -->
   <script src="/static/js/api.js?v=__BUILD__"></script>
   <script src="/static/js/charts.js?v=__BUILD__"></script>
   <script src="/static/js/candidate.js?v=__BUILD__"></script>
   <script src="/static/js/watch.js?v=__BUILD__"></script>
-  <script src="/static/js/views.js?v=__BUILD__"></script>
+  <script src="/static/js/view-candidates.js?v=__BUILD__"></script>
+  <script src="/static/js/view-jobs.js?v=__BUILD__"></script>
+  <script src="/static/js/view-compare.js?v=__BUILD__"></script>
+  <script src="/static/js/view-analytics.js?v=__BUILD__"></script>
+  <script src="/static/js/view-duplicates.js?v=__BUILD__"></script>
+  <script src="/static/js/view-exports.js?v=__BUILD__"></script>
+  <script src="/static/js/view-settings.js?v=__BUILD__"></script>
   <script src="/static/js/app.js?v=__BUILD__"></script>
 </body>
 </html>
