@@ -11,18 +11,16 @@
 | Smoke checks on the frozen bundle | **23 / 23** |
 | The fixes, checked inside the bundle | **28 / 28** — search 14, Ollama consent 8, repair work 6 |
 | The refactor, checked inside the bundle | **see §7** — modules, view files, page, row controls, Excel |
-| Launcher window test | **passes** — the page survives the window closing |
+| Launcher window test | **passes on this binary** — page in 23 s, survives the window closing, stops clean |
 | Health checks | **25 / 25** |
-| End-to-end CV read | **37 / 37** · 30m01s · scanned CV 13m45s — both on the 1 December build |
+| End-to-end CV read | **37 / 37** · 28m33s, on this binary · scanned CV 13m45s, on the 1 December build |
 
 The exe inside `CV.zip` is byte-identical to `dist\LocalATS.exe`, so the rows
-above measure what actually ships — with one thing said plainly: the 37-check
-CV read and the scanned-CV read were taken on the 1 December binary and have
-not been repeated on this one. A CV takes half an hour to read, and the 9
-December build differs from it only by moves that change no behaviour, each
-one accounted for and then re-checked inside this bundle (§7). If you would
-rather have the read repeated on this exact binary, it is one word and about
-thirty minutes.
+above measure what actually ships. The 37-check CV read has now been repeated
+on this exact binary — 9 December, 28m33s, 37 of 37, every figure identical to
+the 1 December run (§4). The scanned-CV read has not been repeated: it was
+measured on the 30 November binary, and nothing in the path a scan travels has
+changed since.
 
 > **Rebuilt on 9 December at 12:35**, from a tree whose 1,007 tests pass, to
 > carry the three structural refactors of §7. It behaves exactly as the 1
@@ -127,6 +125,7 @@ was free. That does not affect the results above, but see §4.
 | 24 | Read one CV through the new exe | ✅ Done — 1 Dec 17:15, 30m01s, 37/37, identical results to the earlier build |
 | 25 | The three structural refactors | ✅ Done — see §7; 1,007 tests, every definition accounted for as a move |
 | 26 | Rebuild the exe with them | ✅ Done — 9 Dec 12:35, 1,007 tests green first, then checked in the bundle: §7 |
+| 27 | Read one CV through the new exe | ✅ Done — 9 Dec 12:53, 28m33s, 37/37, identical figures to 1 December |
 
 ---
 
@@ -174,6 +173,11 @@ twelve skills, the same 91.3. That is what it should do, since this build
 changed the search, the page, the launcher and the startup and nothing in the
 path a CV travels — but it is now measured rather than reasoned.
 
+**And read a third time, on the 9 December build** — 28m33s, 37 of 37, with the
+same 8.0 years, the same twelve skills and the same 91.3. That build carries the
+structural refactors of §7, which were done as moves; this is the measurement
+that says so on the binary itself rather than in the source.
+
 The scanned CV, 13m45s, was measured on the 30 November binary and the reading
 path has not changed since.
 
@@ -217,6 +221,40 @@ industry       100.0% x  0.0 =  0.00   (the job asked nothing)
 certifications 100.0% x  0.0 =  0.00   (the job asked nothing)
 ```
 
+
+### The same read on the 9 December exe, 12:53
+
+The build that carries the three refactors of §7, put through the identical
+walk: the exe copied alone into an empty folder, the same `.docx`, the same job
+description, the model warmed first so the clock measures reading and not
+loading.
+
+| | 1 December 17:15 | 9 December 12:53 |
+|---|---|---|
+| Checks | 37 / 37 | **37 / 37** |
+| The CV read | 30m01s | **28m33s** |
+| The job description read | 6m22s | 3m53s |
+| Years of experience | 8.0 | **8.0** |
+| Skills on the profile | 12, model listed 5 | **12, model listed 5** |
+| Score | 91.3, Strong Match | **91.3, Strong Match** |
+| Dimensions left unscored | industry, certifications | **industry, certifications** |
+| Workbook | 24,396 bytes | 24,397 bytes |
+
+Every fact came back the same: `Freya Lindholm`, `freya.lindholm@example.no`,
+`+47 412 88 907`, Oslo; Senior Data Engineer at Nordic Freight AS; the MSc
+ranked above the BSc; the AWS certification; and Kubernetes, PostgreSQL and
+Terraform recovered from experience bullets that never list them as skills. The
+six component percentages are identical to the digit — 78.8, 100, 100, 100, 100,
+100 — and so is the weight redistribution that leaves industry and
+certifications out because the job asked for neither.
+
+Two numbers differ, neither of them in what the software computed. The reads
+were faster — 1m28s on the CV, 2m29s on the job description — which is machine
+load, not code: a CV read has ranged from 26m02s to 34m04s across builds on this
+hardware. The workbook is **one byte larger**. The 1 December file was not kept,
+so what differs inside it cannot be shown, and one byte in a deflate stream is
+not evidence of anything; the checks that read the workbook's contents — the
+candidate in it, her score in it — pass on both.
 
 ### A scanned CV, 1 December
 
@@ -477,6 +515,22 @@ through the running exe: a nine-sheet workbook whose header fill is `1F3864`
 and whose borders are `D0D0D0` — `styles.INK` and `styles.RULE`, the merged
 stack, in the binary.
 
+**And a whole CV, through this binary.** The 37-check read of §4 was repeated
+on this exe rather than inferred from the source: 28m33s, 37 of 37, the same
+8.0 years, the same twelve skills, the same 91.3. A refactor done as a move
+should produce identical output on a real document, and it does.
+
+**The way a person actually starts it.** The checks above drive the server
+directly, with `--server`, which is not what a user does. So the exe was also
+started the ordinary way, with no arguments and nothing on its input, which is
+what a double-click gives it: the window came up, found Ollama, spawned the
+server, opened the page and reported ready in **23 s**. The starter then
+exited — and the page kept serving, which is the launcher defect this project
+shipped once and must not ship again: `/` answered 200, the dashboard, the
+search and the profile all answered with the candidate the read had just
+produced. `Settings > Stop` then **ended it cleanly**, both processes gone and
+the port silent.
+
 | | |
 |---|---|
 | `LocalATS.exe` | 55,170,465 bytes · `4850acd6…fa84` |
@@ -487,18 +541,60 @@ byte-identical to the one above.
 
 ---
 
-## 8. Verdict
+## 8. What a tester needs before they start
+
+The program is ready to be tested. Three things decide whether a tester's first
+hour goes well, and only one of them is in the software's hands.
+
+**Ollama, which the program handles itself.** If it is missing, the launcher
+says what it wants to download, names the size, checks the installer's
+signature and asks — and takes silence for a no. It then picks the model sized
+for that PC, checks the free space and pulls it with the same consent step. A
+tester with Ollama already installed, as the machine above had, sees none of
+this: the launcher found it and moved on.
+
+**Memory, which it cannot.** The model wants about **8.8 GB resident**. The
+one run that failed in this whole project failed here: it held 2.6 GB, paged
+weights per token and was still going at 125 minutes. On a PC with 16 GB it
+works; on 8 GB it will look broken while being merely starved. This is worth
+saying to a tester before they start, not after.
+
+**Tesseract, which is not bundled.** Scanned and image-only PDFs are read
+through Tesseract, and `backend/services/ocr/engine.py` looks for it on `PATH`
+and then in `C:\Program Files\Tesseract-OCR`. Without it, ordinary PDFs and
+`.docx` files are unaffected and scans cannot be read — logged plainly, and
+`GET /api/system/ocr` reports it rather than hiding it. A tester who is meant
+to exercise scanned CVs needs it installed first.
+
+**The expectation to set, before anything else: a CV takes about half an hour.**
+Every read measured here has fallen between 26 and 34 minutes on this hardware,
+on the processor, with a 14.8B model. Nothing on the page is broken while that
+happens. A tester who expects seconds will report a hang on their first file.
+
+**What has not been tested, stated plainly.** Every measurement in this report
+was taken on one machine — the one in §1 — with Ollama already installed and the
+model already pulled. The first-run path on a clean PC has been *simulated*
+faithfully (`PATH` scrubbed, `LOCALAPPDATA` pointed at an empty folder, input
+closed, and nothing was fetched) but never actually carried out on a machine
+that had neither. That is the gap a tester closes on their first launch, and the
+one thing worth watching closely when they do.
+
+---
+
+## 9. Verdict
 
 The application is **healthy and materially safer than it was**: nothing known
 to be vulnerable is bundled, the API can no longer be reached by a foreign host,
 the score no longer credits silence, and the launcher no longer destroys its own
 interface.
 
-It is now **proven end to end on this build**: a .docx CV read correctly,
-overlapping roles merged rather than summed, tools named only in prose
-recovered, the score honest about what the job did not ask, and the workbook
-produced. A scanned CV reads correctly too, and the documentation now
-describes this build.
+It is now **proven end to end on the exe that ships**, not on a predecessor: a
+.docx CV read correctly on the 9 December binary, overlapping roles merged
+rather than summed, tools named only in prose recovered, the score honest about
+what the job did not ask, and the workbook produced — 37 checks of 37, and every
+figure the same as the two builds before it. A scanned CV reads correctly too,
+measured on the 30 November binary across an unchanged reading path, and the
+documentation describes this build.
 
 **Search is the part that has changed since.** Two defects that made ordinary
 searches useless are fixed, and fixing them exposed a third that no API-level
