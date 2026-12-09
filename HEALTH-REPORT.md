@@ -14,23 +14,21 @@
 | The refactor, checked inside the bundle | **see §7** — modules, view files, page, row controls, Excel |
 | Launcher window test | **passes on this binary** — page in 23 s, survives the window closing, stops clean |
 | Health checks | **25 / 25** |
-| End-to-end CV read | **37 / 37** · 28m33s · on the 12:35 binary, which differs from this one only by the bundled Tesseract |
+| End-to-end CV read | **37 / 37** · 29m02s · on this binary |
 
 The exe inside `CV.zip` is byte-identical to `dist\LocalATS.exe`, so the rows
-above measure what actually ships. Two things are worth saying exactly rather
-than loosely.
+above measure what actually ships — and the 37-check CV read has now been taken
+on this binary too, not inherited from a predecessor: 9 December 16:15, 29m02s,
+37 of 37, with the same 8.0 years, the same twelve skills and the same 91.3 as
+the two builds before it (§4).
 
-The **37-check CV read** of §4 was taken on the 12:35 build of the same day,
-not on this 15:17 one. The two differ by the bundled Tesseract of §9, the
-resolver change that prefers it, and a build tool dropped out of the bundle —
-nothing on the path a `.docx` travels. Repeating it here would take another
-half hour and is one word away.
-
-The **scanned-CV read** was taken on the 30 November binary, and the path a
-scan travels *has* now changed: recognition no longer runs whatever Tesseract
-the machine has but the copy inside the exe. That change is measured directly
-in §9 — the bundled copy reading a page no text can be extracted from — rather
-than left to be assumed.
+One thing is still worth saying exactly rather than loosely. The **scanned-CV
+read** was taken on the 30 November binary, and the path a scan travels *has*
+since changed: recognition no longer runs whatever Tesseract the machine has
+but the copy inside the exe. That change is measured directly in §9 — the
+bundled copy reading a page no text can be extracted from — rather than left to
+be assumed. What has not been repeated is the full scanned CV read end to end
+through the model on this binary.
 
 > **Rebuilt on 9 December at 15:17**, from a tree whose 1,018 tests pass, to
 > carry Tesseract inside the exe (§9) so a scanned CV can be read on a PC where
@@ -143,6 +141,7 @@ was free. That does not affect the results above, but see §4.
 | 26 | Rebuild the exe with them | ✅ Done — 9 Dec 12:35, 1,007 tests green first, then checked in the bundle: §7 |
 | 27 | Read one CV through the new exe | ✅ Done — 9 Dec 12:53, 28m33s, 37/37, identical figures to 1 December |
 | 28 | Put Tesseract in the bundle | ✅ Done — see §9; 34 files, 13/13 checks in the artefact, 1,018 tests |
+| 29 | Read one CV through the new exe | ✅ Done — 9 Dec 16:15, 29m02s, 37/37 on the shipping binary, same figures again |
 
 ---
 
@@ -190,10 +189,15 @@ twelve skills, the same 91.3. That is what it should do, since this build
 changed the search, the page, the launcher and the startup and nothing in the
 path a CV travels — but it is now measured rather than reasoned.
 
-**And read a third time, on the 9 December build** — 28m33s, 37 of 37, with the
-same 8.0 years, the same twelve skills and the same 91.3. That build carries the
-structural refactors of §7, which were done as moves; this is the measurement
-that says so on the binary itself rather than in the source.
+**And read a third time, on the 9 December 12:35 build** — 28m33s, 37 of 37,
+with the same 8.0 years, the same twelve skills and the same 91.3. That build
+carries the structural refactors of §7, which were done as moves; this is the
+measurement that says so on the binary itself rather than in the source.
+
+**And a fourth time, on the binary that ships** — the 15:17 build with Tesseract
+inside it: 29m02s, 37 of 37, the same three figures again. Four reads now, on
+four binaries, across the search fixes, the refactors and the OCR bundling, and
+the extracted facts have not moved once.
 
 The scanned CV, 13m45s, was measured on the 30 November binary. The recognition
 step has changed since: it no longer runs whatever Tesseract the machine has but
@@ -241,23 +245,23 @@ certifications 100.0% x  0.0 =  0.00   (the job asked nothing)
 ```
 
 
-### The same read on the 9 December exe, 12:53
+### The same read on both 9 December exes
 
-The build that carries the three refactors of §7, put through the identical
-walk: the exe copied alone into an empty folder, the same `.docx`, the same job
-description, the model warmed first so the clock measures reading and not
-loading.
+Both 9 December builds were put through the identical walk: the exe copied alone
+into an empty folder, the same `.docx`, the same job description, the model
+warmed first each time so the clock measures reading and not loading. The second
+of them is the binary in `CV.zip`.
 
-| | 1 December 17:15 | 9 December 12:53 |
-|---|---|---|
-| Checks | 37 / 37 | **37 / 37** |
-| The CV read | 30m01s | **28m33s** |
-| The job description read | 6m22s | 3m53s |
-| Years of experience | 8.0 | **8.0** |
-| Skills on the profile | 12, model listed 5 | **12, model listed 5** |
-| Score | 91.3, Strong Match | **91.3, Strong Match** |
-| Dimensions left unscored | industry, certifications | **industry, certifications** |
-| Workbook | 24,396 bytes | 24,397 bytes |
+| | 1 Dec 17:15 | 9 Dec 12:53 | 9 Dec 16:15 — **ships** |
+|---|---|---|---|
+| Checks | 37 / 37 | 37 / 37 | **37 / 37** |
+| The CV read | 30m01s | 28m33s | **29m02s** |
+| The job description read | 6m22s | 3m53s | 5m28s |
+| Years of experience | 8.0 | 8.0 | **8.0** |
+| Skills on the profile | 12, model listed 5 | 12, model listed 5 | **12, model listed 5** |
+| Score | 91.3, Strong Match | 91.3, Strong Match | **91.3, Strong Match** |
+| Dimensions left unscored | industry, certifications | industry, certifications | **industry, certifications** |
+| Workbook | 24,396 bytes | 24,397 bytes | 24,392 bytes |
 
 Every fact came back the same: `Freya Lindholm`, `freya.lindholm@example.no`,
 `+47 412 88 907`, Oslo; Senior Data Engineer at Nordic Freight AS; the MSc
@@ -267,13 +271,20 @@ six component percentages are identical to the digit — 78.8, 100, 100, 100, 10
 100 — and so is the weight redistribution that leaves industry and
 certifications out because the job asked for neither.
 
-Two numbers differ, neither of them in what the software computed. The reads
-were faster — 1m28s on the CV, 2m29s on the job description — which is machine
-load, not code: a CV read has ranged from 26m02s to 34m04s across builds on this
-hardware. The workbook is **one byte larger**. The 1 December file was not kept,
-so what differs inside it cannot be shown, and one byte in a deflate stream is
-not evidence of anything; the checks that read the workbook's contents — the
-candidate in it, her score in it — pass on both.
+Only two kinds of number differ across the three runs, and neither is one the
+software computed. **The clock**: the reads sit within 1m28s of each other on
+the CV and 2m29s on the job description, which is machine load, not code — a CV
+read has ranged from 26m02s to 34m04s across builds on this hardware. **The
+workbook size**: 24,396, then 24,397, then 24,392 bytes. The earlier files were
+not kept, so what differs inside them cannot be shown, and a handful of bytes in
+a deflate stream is not evidence of anything; the checks that read the
+workbook's contents — the candidate in it, her score in it — pass on all three.
+
+What this is worth saying about: the facts the program extracts did not move
+once, across four binaries and three sets of changes — the search fixes, the
+twelve-module refactor, and Tesseract going into the bundle. Each of those was
+argued to be behaviour-preserving on the path a CV travels, and each time that
+argument has been checked against a real document rather than left standing.
 
 ### A scanned CV, 1 December
 
@@ -703,13 +714,12 @@ to be vulnerable is bundled, the API can no longer be reached by a foreign host,
 the score no longer credits silence, and the launcher no longer destroys its own
 interface.
 
-It is **proven end to end**: a .docx CV read correctly, overlapping roles merged
-rather than summed, tools named only in prose recovered, the score honest about
-what the job did not ask, and the workbook produced — 37 checks of 37, and every
-figure the same as the two builds before it. That read was taken on the 12:35
-binary of the same day, which differs from the shipping one only by the bundled
-Tesseract and nothing on the path a `.docx` travels; the §7 bundle checks and
-the launch have been re-run on the shipping binary itself.
+It is **proven end to end on the exe that ships**: a .docx CV read correctly,
+overlapping roles merged rather than summed, tools named only in prose
+recovered, the score honest about what the job did not ask, and the workbook
+produced — 37 checks of 37 on this binary, and every figure the same as the
+three builds before it. The bundle checks, the Excel export and the
+double-click launch were all re-run on it too, rather than inherited.
 
 **A scan no longer depends on the machine.** Recognition runs from a copy of
 Tesseract inside the exe, proven in the artefact by making that unpacked copy
