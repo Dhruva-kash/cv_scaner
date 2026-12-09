@@ -1,28 +1,39 @@
 # Local ATS — health report
 
-**1 December 2026** · measured against the exe inside `dist\CV.zip`, not the source tree.
+**9 December 2026** · measured against the exe inside `dist\CV.zip`, not the source tree.
 
 | | |
 |---|---|
-| `dist\LocalATS.exe` | 55,149,696 bytes · 1 Dec 17:02 · `sha256 b1aa02b4…09cf` |
-| `dist\CV.zip` | 54,621,963 bytes · 1 Dec 17:06 · `sha256 83c5dd41…8f7d` |
-| Automated tests | **1,000 pass** |
+| `dist\LocalATS.exe` | 55,170,465 bytes · 9 Dec 12:35 · `sha256 4850acd6…fa84` |
+| `dist\CV.zip` | 54,639,497 bytes · 9 Dec 12:40 · `sha256 9e41027d…0b45` |
+| Automated tests | **1,007 pass** |
 | Known vulnerabilities | **0** (`pip-audit -r requirements.txt`) |
 | Smoke checks on the frozen bundle | **23 / 23** |
 | The fixes, checked inside the bundle | **28 / 28** — search 14, Ollama consent 8, repair work 6 |
+| The refactor, checked inside the bundle | **see §7** — modules, view files, page, row controls, Excel |
 | Launcher window test | **passes** — the page survives the window closing |
 | Health checks | **25 / 25** |
-| End-to-end CV read on this exe | **37 / 37** · 30m01s · scanned CV 13m45s on the previous build |
+| End-to-end CV read | **37 / 37** · 30m01s · scanned CV 13m45s — both on the 1 December build |
 
-The exe inside `CV.zip` is byte-identical to the one these checks ran against,
-so this measures what actually ships.
+The exe inside `CV.zip` is byte-identical to `dist\LocalATS.exe`, so the rows
+above measure what actually ships — with one thing said plainly: the 37-check
+CV read and the scanned-CV read were taken on the 1 December binary and have
+not been repeated on this one. A CV takes half an hour to read, and the 9
+December build differs from it only by moves that change no behaviour, each
+one accounted for and then re-checked inside this bundle (§7). If you would
+rather have the read repeated on this exact binary, it is one word and about
+thirty minutes.
 
-> **Rebuilt on 1 December at 17:02**, from a tree whose 1,000 tests pass. This
-> is the second rebuild of the day and it carries everything: the two search
-> fixes and the page fix of §5, and the Ollama consent, signature check and
-> once-only repair passes of §6. Each was checked in the bundle itself, not
-> only in the source. Both earlier binaries are kept with their checksums, so
-> either can be put back.
+> **Rebuilt on 9 December at 12:35**, from a tree whose 1,007 tests pass, to
+> carry the three structural refactors of §7. It behaves exactly as the 1
+> December build did — that is what doing them as moves was for — and the
+> checks in §7 were re-run against this binary rather than only against the
+> source. Every earlier binary is kept with its checksum, so any can be put
+> back.
+>
+> The 1 December build, which these measurements were taken on, carried the
+> two search fixes and the page fix of §5 and the Ollama consent, signature
+> check and once-only repair passes of §6, each checked in the bundle itself.
 
 ---
 
@@ -114,6 +125,8 @@ was free. That does not affect the results above, but see §4.
 | 22 | Fix what the health report still listed as open | ✅ Done — see §6; the refactors left by choice |
 | 23 | Rebuild the exe again, with those fixes | ✅ Done — 1 Dec 17:02, 1,000 tests green first, 6 verification passes after |
 | 24 | Read one CV through the new exe | ✅ Done — 1 Dec 17:15, 30m01s, 37/37, identical results to the earlier build |
+| 25 | The three structural refactors | ✅ Done — see §7; 1,007 tests, every definition accounted for as a move |
+| 26 | Rebuild the exe with them | ✅ Done — 9 Dec 12:35, 1,007 tests green first, then checked in the bundle: §7 |
 
 ---
 
@@ -436,11 +449,41 @@ All twelve scripts load, every renderer and both cross-file callers are
 defined, each of the seven tabs draws its own content, and **the console is
 empty** — no error, no warning, nothing blocked by the security policy.
 
-**The exe has not been rebuilt for this.** `dist\CV.zip` was built on 1
-December from the tree as it stood then, and it is still a correct build: none
-of this changes what the application computes, which is the whole point of
-doing it as moves. The source and the binary have simply diverged, so the next
-rebuild will pick the refactor up.
+### Checked inside the exe that ships
+
+Rebuilt 9 December 12:35 and then put through the same questions, because a
+refactor that is only right in the source is not yet right.
+
+**What is in the bundle.** The onefile archive was opened and read rather than
+assumed. All twelve new Python modules are in it, including `persistence` and
+`summaries`, which are imported inside a function rather than at the top of a
+file and so are the two PyInstaller could in principle have missed. All seven
+view files are in it. **`views.js` is not**, and the running exe answers 404
+for it. Nothing of anyone's is: no database, no `.env`, no CV, no name.
+
+**What it does when run.** A copy in an empty folder, so the live database was
+never opened — and it was not: `data\ats.db` still carries its 2 November
+timestamp. The server came up, served the page and all twelve scripts with the
+right byte counts, and every one of the seven tabs drew its own content with
+**an empty console**.
+
+**The row controls still behave**, which is the CSP regression this project
+has been bitten by once: ticking a candidate selected them and did *not* open
+the drawer, clicking the row did open it, and the rendered markup carries no
+event-handler attribute at all.
+
+**The Excel writer, in the frozen build.** One synthetic candidate, exported
+through the running exe: a nine-sheet workbook whose header fill is `1F3864`
+and whose borders are `D0D0D0` — `styles.INK` and `styles.RULE`, the merged
+stack, in the binary.
+
+| | |
+|---|---|
+| `LocalATS.exe` | 55,170,465 bytes · `4850acd6…fa84` |
+| `CV.zip` | 54,639,497 bytes · `9e41027d…0b45` |
+
+The zip holds one entry, `LocalATS.exe`, and extracting it gives back a file
+byte-identical to the one above.
 
 ---
 
