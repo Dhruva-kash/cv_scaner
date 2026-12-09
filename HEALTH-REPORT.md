@@ -4,30 +4,46 @@
 
 | | |
 |---|---|
-| `dist\LocalATS.exe` | 55,170,465 bytes · 9 Dec 12:35 · `sha256 4850acd6…fa84` |
-| `dist\CV.zip` | 54,639,497 bytes · 9 Dec 12:40 · `sha256 9e41027d…0b45` |
-| Automated tests | **1,007 pass** |
+| `dist\LocalATS.exe` | 91,553,880 bytes · 9 Dec 15:17 · `sha256 7986463d…f3ab` |
+| `dist\CV.zip` | 90,868,135 bytes · 9 Dec 15:22 · `sha256 a2b061e6…97e27` |
+| Automated tests | **1,018 pass** |
+| Tesseract, carried inside the exe | **13 / 13** — in the archive, resolved, and reading a scan |
 | Known vulnerabilities | **0** (`pip-audit -r requirements.txt`) |
 | Smoke checks on the frozen bundle | **23 / 23** |
 | The fixes, checked inside the bundle | **28 / 28** — search 14, Ollama consent 8, repair work 6 |
 | The refactor, checked inside the bundle | **see §7** — modules, view files, page, row controls, Excel |
 | Launcher window test | **passes on this binary** — page in 23 s, survives the window closing, stops clean |
 | Health checks | **25 / 25** |
-| End-to-end CV read | **37 / 37** · 28m33s, on this binary · scanned CV 13m45s, on the 1 December build |
+| End-to-end CV read | **37 / 37** · 28m33s · on the 12:35 binary, which differs from this one only by the bundled Tesseract |
 
 The exe inside `CV.zip` is byte-identical to `dist\LocalATS.exe`, so the rows
-above measure what actually ships. The 37-check CV read has now been repeated
-on this exact binary — 9 December, 28m33s, 37 of 37, every figure identical to
-the 1 December run (§4). The scanned-CV read has not been repeated: it was
-measured on the 30 November binary, and nothing in the path a scan travels has
-changed since.
+above measure what actually ships. Two things are worth saying exactly rather
+than loosely.
 
-> **Rebuilt on 9 December at 12:35**, from a tree whose 1,007 tests pass, to
-> carry the three structural refactors of §7. It behaves exactly as the 1
-> December build did — that is what doing them as moves was for — and the
-> checks in §7 were re-run against this binary rather than only against the
-> source. Every earlier binary is kept with its checksum, so any can be put
-> back.
+The **37-check CV read** of §4 was taken on the 12:35 build of the same day,
+not on this 15:17 one. The two differ by the bundled Tesseract of §9, the
+resolver change that prefers it, and a build tool dropped out of the bundle —
+nothing on the path a `.docx` travels. Repeating it here would take another
+half hour and is one word away.
+
+The **scanned-CV read** was taken on the 30 November binary, and the path a
+scan travels *has* now changed: recognition no longer runs whatever Tesseract
+the machine has but the copy inside the exe. That change is measured directly
+in §9 — the bundled copy reading a page no text can be extracted from — rather
+than left to be assumed.
+
+> **Rebuilt on 9 December at 15:17**, from a tree whose 1,018 tests pass, to
+> carry Tesseract inside the exe (§9) so a scanned CV can be read on a PC where
+> nothing was installed. It grew from 55.2 MB to 91.6 MB, which is what those
+> 34 files cost. The 12:35 build it replaces is kept at `dist\previous\` with
+> its checksum, and so is the zip that went with it, so either can be put back.
+>
+> **The 12:35 build** carried the three structural refactors of §7. It behaved
+> exactly as the 1 December build did — that is what doing them as moves was
+> for — and the §7 checks were re-run against it rather than only against the
+> source. Those checks have been run again on this binary: the twelve modules,
+> the seven view files, the page and its twelve scripts, the row controls, and
+> an Excel export in the house style.
 >
 > The 1 December build, which these measurements were taken on, carried the
 > two search fixes and the page fix of §5 and the Ollama consent, signature
@@ -64,7 +80,7 @@ not how fast a CV reads.
 
 | Check | Result |
 |---|---|
-| Text recognition | **OK** — Tesseract available, Windows built-in available, Paddle not installed (not needed) |
+| Text recognition | **OK** — Tesseract carried inside the exe (§9), Windows built-in available too, Paddle not installed (not needed) |
 
 This matters because Pillow jumped three major versions (10.4 → 13.0) in the
 November upgrade. The recognition subsystem still reports healthy. It has not
@@ -126,6 +142,7 @@ was free. That does not affect the results above, but see §4.
 | 25 | The three structural refactors | ✅ Done — see §7; 1,007 tests, every definition accounted for as a move |
 | 26 | Rebuild the exe with them | ✅ Done — 9 Dec 12:35, 1,007 tests green first, then checked in the bundle: §7 |
 | 27 | Read one CV through the new exe | ✅ Done — 9 Dec 12:53, 28m33s, 37/37, identical figures to 1 December |
+| 28 | Put Tesseract in the bundle | ✅ Done — see §9; 34 files, 13/13 checks in the artefact, 1,018 tests |
 
 ---
 
@@ -178,8 +195,10 @@ same 8.0 years, the same twelve skills and the same 91.3. That build carries the
 structural refactors of §7, which were done as moves; this is the measurement
 that says so on the binary itself rather than in the source.
 
-The scanned CV, 13m45s, was measured on the 30 November binary and the reading
-path has not changed since.
+The scanned CV, 13m45s, was measured on the 30 November binary. The recognition
+step has changed since: it no longer runs whatever Tesseract the machine has but
+the copy inside the exe, which is measured on its own in §9. The model work
+after it is untouched.
 
 **The flaky test is fixed.** `test_removal.py::test_uploading_a_removed_cv_again_brings_it_back`
 failed about once in six full runs. The fault was in the test: it waited for
@@ -476,7 +495,7 @@ in §3 as left rather than closed.
 
 ### What this was checked against
 
-**1,007 tests pass, nothing fails, nothing is skipped on this machine** — the
+**1,018 tests pass, nothing fails, nothing is skipped on this machine** — the
 1,000 that held the behaviour before, which went untouched, plus seven new ones
 that hold the new structure: the six styling tests and the one that fails if a
 file in `frontend/js` is not loaded by the page.
@@ -533,8 +552,9 @@ the port silent.
 
 | | |
 |---|---|
-| `LocalATS.exe` | 55,170,465 bytes · `4850acd6…fa84` |
-| `CV.zip` | 54,639,497 bytes · `9e41027d…0b45` |
+| `LocalATS.exe` | 91,553,880 bytes · `7986463d…f3ab` |
+| `CV.zip` | 90,868,135 bytes · `a2b061e6…97e27` |
+| The 12:35 build these checks first ran on, kept | `dist\previous\` · `4850acd6…fa84` |
 
 The zip holds one entry, `LocalATS.exe`, and extracting it gives back a file
 byte-identical to the one above.
@@ -544,7 +564,8 @@ byte-identical to the one above.
 ## 8. What a tester needs before they start
 
 The program is ready to be tested. Three things decide whether a tester's first
-hour goes well, and only one of them is in the software's hands.
+hour goes well. Two of them the program now handles itself; the third it cannot,
+and it is the one to warn them about.
 
 **Ollama, which the program handles itself.** If it is missing, the launcher
 says what it wants to download, names the size, checks the installer's
@@ -559,12 +580,12 @@ weights per token and was still going at 125 minutes. On a PC with 16 GB it
 works; on 8 GB it will look broken while being merely starved. This is worth
 saying to a tester before they start, not after.
 
-**Tesseract, which is not bundled.** Scanned and image-only PDFs are read
-through Tesseract, and `backend/services/ocr/engine.py` looks for it on `PATH`
-and then in `C:\Program Files\Tesseract-OCR`. Without it, ordinary PDFs and
-`.docx` files are unaffected and scans cannot be read — logged plainly, and
-`GET /api/system/ocr` reports it rather than hiding it. A tester who is meant
-to exercise scanned CVs needs it installed first.
+**Tesseract, which used to be a prerequisite and is not one any more.** It is
+now carried inside the exe (§9), so a scanned CV can be read on a PC where
+nothing was installed. `GET /api/system/ocr` reports which copy is in use, and
+on this build it answers `"tesseract_source": "bundled"` with nothing on `PATH`
+at all. Anyone who wants their own build instead can still name it in
+`TESSERACT_CMD`, which wins over the bundled one.
 
 **The expectation to set, before anything else: a CV takes about half an hour.**
 Every read measured here has fallen between 26 and 34 minutes on this hardware,
@@ -581,20 +602,120 @@ one thing worth watching closely when they do.
 
 ---
 
-## 9. Verdict
+## 9. Tesseract, carried inside the exe
+
+Scanned CVs were read through whatever Tesseract the machine happened to have.
+On a PC without it, a scan could not be read at all: ordinary PDFs and `.docx`
+files were unaffected, the failure was logged plainly and the OCR status
+reported it — but the CV was still unread, and the fix was a separate 100 MB
+installer the tester had to find for themselves. It is now inside the exe.
+
+### What went in, and how it was chosen
+
+Tesseract's folder holds 55 DLLs and 658 MB of language data, nearly all of it
+for the training tools and for languages nobody here reads. Listing the needed
+files by hand would be a guess that goes stale on the next Tesseract release,
+so the build **reads `tesseract.exe`'s import tables** and follows them
+outwards, keeping only what it actually loads from its own folder and nothing
+it takes from Windows.
+
+| | |
+|---|---|
+| `tesseract.exe` | 1,867,784 bytes · v5.5.3.20260724 |
+| Libraries it loads | **33 of the 55** in that folder · 46.8 MB |
+| `eng.traineddata` | 4,113,088 bytes |
+| `LICENSE`, `AUTHORS` | Apache 2.0 requires them to travel with a redistributed copy |
+| In the exe | 52.8 MB of files · **55.2 MB → 91.6 MB**, so they compressed to 36.4 MB |
+
+The largest single file is `libstdc++-6.dll` at 26.4 MB: Tesseract is built
+against the MinGW runtime, and half the weight is that. Left out are the 22
+DLLs only the training and page-rendering tools use — Cairo, Pango, HarfBuzz,
+FreeType, GLib and the rest.
+
+Before a minute was spent on a build, **those exact 34 files were copied into
+an empty folder** and run with a PATH holding nothing but Windows. They read
+the test image back correctly, which is what made the file list trustworthy
+rather than hopeful.
+
+### Where the layout is decided
+
+[`backend/services/ocr/bundle.py`](backend/services/ocr/bundle.py) holds both
+halves on purpose: the build asks it what to carry and where to put it, and the
+resolver asks it where to look. A folder of its own inside the bundle, so none
+of those 33 library names can collide with one the application already carries.
+If either side ever moved, the other would move with it.
+
+The resolution order is **configured → bundled → `PATH` → Program Files**. An
+explicit `TESSERACT_CMD` still wins, because someone who names a binary means
+it. The bundled copy keeps its language data where no stock Tesseract would
+look, so it is pointed at it through `TESSDATA_PREFIX` — and never over a value
+already set, which would be someone pointing at their own languages on purpose.
+
+`GET /api/system/ocr` now reports `tesseract_source`, so "OCR works" can be
+told apart from "OCR works because this machine happens to have Tesseract
+installed" — a distinction that is invisible on the build machine and decides
+everything on a tester's.
+
+### Checked three ways in the artefact
+
+Reading the archive proves the files shipped; the status endpoint proves the
+exe chose them; neither proves recognition works. So the copy the running exe
+unpacked was taken and made to read a scan.
+
+| What it proves | Result |
+|---|---|
+| The files are in the onefile archive | **38 entries** — the exe, 34 DLLs, the language data, the licence |
+| The server starts with a PATH holding only Windows | **passes** |
+| Which copy it chose | `"tesseract_source": "bundled"` |
+| The path it ran | `…\_MEI000046bc2\tesseract\tesseract.exe` — inside its own unpacked bundle, not Program Files |
+| The hint a user sees | "Tesseract is carried inside the program; nothing needs installing." |
+| A page with no text layer | **0 characters** extractable the ordinary way |
+| That same page, through the unpacked copy | **all three lines read back**, with nothing installed reachable |
+
+**13 of 13.** The one thing this does not prove is the case it was built for: a
+machine that has never had Tesseract installed. Short of a second PC, a bare
+`PATH` and a resolution order that reaches the bundled copy first are as close
+as this machine can get.
+
+### What this cost, and one thing it caught
+
+The exe is **36.4 MB larger** — a real cost, paid so that a tester with a
+scanned CV does not have to go and find an installer.
+
+The first build of this change also put **`pefile` in the bundle**: reading PE
+import tables is how the build picks the DLLs, and PyInstaller reads function
+bodies when it follows imports, so a build tool was being handed to end users.
+It is excluded by name now, and a test asserts it is not in there. That is 127
+KB and no behaviour, but a build tool in a shipped binary is the kind of thing
+that stays for years once nobody is looking.
+
+**11 new tests** cover it: the bundle layout, the import walk keeping less than
+the whole folder, the licence travelling with the copy, and the resolution
+order — including that a configured binary beats the bundled one and that an
+existing `TESSDATA_PREFIX` is left alone.
+
+---
+
+## 10. Verdict
 
 The application is **healthy and materially safer than it was**: nothing known
 to be vulnerable is bundled, the API can no longer be reached by a foreign host,
 the score no longer credits silence, and the launcher no longer destroys its own
 interface.
 
-It is now **proven end to end on the exe that ships**, not on a predecessor: a
-.docx CV read correctly on the 9 December binary, overlapping roles merged
+It is **proven end to end**: a .docx CV read correctly, overlapping roles merged
 rather than summed, tools named only in prose recovered, the score honest about
 what the job did not ask, and the workbook produced — 37 checks of 37, and every
-figure the same as the two builds before it. A scanned CV reads correctly too,
-measured on the 30 November binary across an unchanged reading path, and the
-documentation describes this build.
+figure the same as the two builds before it. That read was taken on the 12:35
+binary of the same day, which differs from the shipping one only by the bundled
+Tesseract and nothing on the path a `.docx` travels; the §7 bundle checks and
+the launch have been re-run on the shipping binary itself.
+
+**A scan no longer depends on the machine.** Recognition runs from a copy of
+Tesseract inside the exe, proven in the artefact by making that unpacked copy
+read a page with no text layer while nothing installed was reachable (§9). The
+one prerequisite a tester used to have to go and find is gone, at a cost of
+36 MB.
 
 **Search is the part that has changed since.** Two defects that made ordinary
 searches useless are fixed, and fixing them exposed a third that no API-level

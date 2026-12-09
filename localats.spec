@@ -4,10 +4,25 @@
 Build with:  python -m PyInstaller localats.spec --noconfirm
 """
 import os
+import sys
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 block_cipher = None
 ROOT = os.path.abspath(".")
+
+# The OCR module decides what a bundled Tesseract consists of and where it
+# goes, so the build and the resolver cannot drift apart.
+sys.path.insert(0, ROOT)
+from backend.services.ocr import bundle as tesseract_bundle
+
+tesseract_binaries, tesseract_datas = tesseract_bundle.collect_for_build()
+if tesseract_binaries:
+    print(
+        f"  tesseract: bundling {len(tesseract_binaries)} binaries and "
+        f"{len(tesseract_datas)} data files from {tesseract_bundle.installation()}"
+    )
+else:
+    print("  tesseract: none installed on this machine - building without it")
 
 # Frontend assets — bundled inside the exe, served at runtime
 frontend_datas = []
@@ -88,6 +103,7 @@ all_hidden += [
     "backend.services.cv_parser.pdf_parser", "backend.services.cv_parser.docx_parser",
     "backend.services.cv_parser.text_parser", "backend.services.cv_parser.image_parser",
     "backend.services.ocr", "backend.services.ocr.engine",
+    "backend.services.ocr.bundle",
     "backend.services.extraction", "backend.services.extraction.pipeline",
     "backend.services.extraction.cover_letters",
     "backend.services.extraction.review",
@@ -108,8 +124,8 @@ all_hidden += [
 a = Analysis(
     ["launcher.py"],
     pathex=[ROOT],
-    binaries=extra_binaries,
-    datas=frontend_datas + extra_datas,
+    binaries=extra_binaries + tesseract_binaries,
+    datas=frontend_datas + extra_datas + tesseract_datas,
     hiddenimports=list(set(all_hidden)),
     hookspath=[],
     hooksconfig={},
@@ -117,6 +133,13 @@ a = Analysis(
     excludes=[
         "pytest", "tkinter", "matplotlib", "scipy",
         "numpy", "pandas", "IPython", "notebook",
+        # Reading PE import tables is how the build works out which Tesseract
+        # DLLs to carry. That happens here, during the build. The module that
+        # does it ships (the resolver lives in the same file) and its import of
+        # pefile is inside a function, but PyInstaller reads function bodies
+        # too and would otherwise put a build tool in an end user's exe.
+        # Excluding it affects the bundle only, not this build.
+        "pefile",
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
@@ -138,7 +161,10 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
-    upx_exclude=[],
+    # UPX is not installed on the build machine, so this is a safeguard rather
+    # than a fix: compressing the MinGW runtime DLLs Tesseract is built against
+    # is a known way to produce a binary that loads and then crashes.
+    upx_exclude=[os.path.basename(src) for src, _ in tesseract_binaries],
     runtime_tmpdir=None,
     console=True,
     disable_windowed_traceback=False,

@@ -626,7 +626,7 @@ cv_scaner/
 │   ├── prompts/              five separate prompt templates
 │   ├── services/
 │   │   ├── cv_parser/        PDF, DOCX, TXT, RTF, folder scanning
-│   │   ├── ocr/              Tesseract / PaddleOCR / Windows built-in OCR
+│   │   ├── ocr/              Tesseract (carried inside the exe) / PaddleOCR / Windows
 │   │   ├── llm/              provider interface + Ollama, LM Studio, vLLM, llama.cpp
 │   │   ├── extraction/       the CV pipeline, one module per stage
 │   │   ├── normalization/    dates, skills, education, seniority, validators
@@ -640,7 +640,7 @@ cv_scaner/
 ├── frontend/                 dependency-free SPA (no CDN, no build step), one file per view
 ├── .github/workflows/        the suite and pip-audit, on every push
 ├── scripts/                  synthetic CV generator
-├── tests/                    1,007 tests
+├── tests/                    1,018 tests
 ├── data/                     SQLite database and saved settings
 ├── cv_uploads/               default CV folder, includes generated samples
 ├── exports/                  generated Excel workbooks
@@ -697,7 +697,7 @@ now named once, for what it says rather than for what it is.
 The project is a git repository. What is tracked is the source, the tests, the
 guide and the build definition — 127 files. What is not tracked, and must never
 be, is anything belonging to the people whose CVs have been read: the database,
-the CV folder, the exports and the logs, along with `.env` and the 55 MB exe
+the CV folder, the exports and the logs, along with `.env` and the 92 MB exe
 that is built from this source. `.gitignore` holds the full list.
 
 `.github/workflows/tests.yml` runs the suite and the dependency audit on every
@@ -712,9 +712,10 @@ scan, Node for the page — skip themselves and say why.
 - **Python 3.10 or newer** (developed on 3.11)
 - **A local LLM server** (see section 5)
 - **Roughly 6 GB of RAM free** for the smallest useful model, more for larger ones
-- **OCR for scans and photos of CVs** — nothing to install on Windows 10 and 11,
-  whose built-in OCR is used when nothing else is present. Tesseract or
-  PaddleOCR are used instead when installed, and are needed on macOS and Linux.
+- **OCR for scans and photos of CVs** — nothing to install. The exe carries
+  Tesseract inside it. Running from source, Windows 10 and 11 fall back to
+  their built-in OCR, and Tesseract or PaddleOCR are used when installed —
+  needed on macOS and Linux.
 
 ---
 
@@ -762,18 +763,37 @@ copy .env.example .env
 cp .env.example .env
 ```
 
-### OCR (optional)
+### OCR
 
 Only needed for CVs that are pictures rather than text: scanned PDFs, photos or
 scans saved as images (`.png`, `.jpg`, `.tif`, `.bmp`, `.webp`), and a scan
 pasted into a Word file.
 
+**Running the exe, there is nothing to install.** It carries Tesseract inside
+it — the binary, the 33 libraries it loads and the English language data — and
+prefers that copy over anything on the machine. `GET /api/system/ocr` reports
+`"tesseract_source": "bundled"` when it is using it.
+
+**Running from source, install it**, because the bundled copy only exists in a
+built exe:
+
 - **Windows** — install from <https://github.com/UB-Mannheim/tesseract/wiki>, then set `TESSERACT_CMD` in `.env` if it is not on `PATH`.
 - **macOS** — `brew install tesseract`
 - **Linux** — `sudo apt install tesseract-ocr`
 
-The Settings page reports whether OCR is actually available. Without it, a
-scanned CV fails with a clear message rather than being stored empty.
+`TESSERACT_CMD` wins over the bundled copy either way, so a build of your own
+can be used in place of it.
+
+The Settings page reports whether OCR is actually available and which copy is
+in use. Without any, a scanned CV fails with a clear message rather than being
+stored empty.
+
+What the build puts in, and how it decides, is
+[`backend/services/ocr/bundle.py`](backend/services/ocr/bundle.py): it reads
+`tesseract.exe`'s import tables and takes only the libraries it actually loads
+— 33 of the 55 in that folder — rather than a list that would go stale. Apache
+2.0 requires the licence to travel with a redistributed copy, so `LICENSE` and
+`AUTHORS` go in too.
 
 ---
 
@@ -1179,7 +1199,7 @@ Scan `cv_uploads/samples` to run the whole pipeline against them.
 python -m pytest tests/ -q
 ```
 
-1,007 tests, no model server needed: anything requiring a model response uses
+1,018 tests, no model server needed: anything requiring a model response uses
 a fake provider, and every test runs against a throwaway database.
 
 The bundled libraries are checked the same way, and this belongs in any build:
@@ -1211,6 +1231,7 @@ is the only thing that keeps that true.
 | `test_maintenance.py` | The repairs a stored database gets after a rules change: that an upgrade still gets them, that an unchanged database is left alone, and that a skipped run does no work at all |
 | `test_launcher_model_bootstrap.py` | Which model the launcher settles on, the packaged build not handing its unpack folder to the server, and that nothing is downloaded or installed without being agreed to - including that an installer Windows will not vouch for is never run |
 | `test_excel_styles.py` | That both workbooks keep using one styling stack: no font, fill, border or bare colour declared outside `styles.py`, the two header rows the same blue, and a requirement met still a different shade from one missing |
+| `test_ocr_bundle.py` | Tesseract inside the exe: the bundle layout, the import walk taking less than the whole folder, the licence travelling with it, and the resolution order — a configured binary beats the bundled copy, the bundled copy beats anything installed, and an existing `TESSDATA_PREFIX` is left alone |
 
 The suite runs in a throwaway sandbox: it never reads your `.env` or saved
 settings, never opens your database, and never contacts your model server.
@@ -1245,9 +1266,11 @@ merely saved as its default is replaced automatically.
 
 **A CV failed with "Only N characters of text could be read"**
 It is a scan with no text layer and no OCR engine could read it. Check that
-OCR is enabled in Settings, which also shows the engines found. On Windows the
-built-in OCR needs an OCR language (Settings > Time & language > Language);
-elsewhere install Tesseract. Then use Retry Failed.
+OCR is enabled in Settings, which also shows the engines found and which copy
+of Tesseract is in use. Running the exe this should not happen — it carries
+Tesseract. Running from source, install Tesseract, or on Windows add an OCR
+language for the built-in engine (Settings > Time & language > Language). Then
+use Retry Failed.
 
 **"Model returned invalid structured output"**
 The model is too small or too creative. Set `LLM_TEMPERATURE=0`, confirm

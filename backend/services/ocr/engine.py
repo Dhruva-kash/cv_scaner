@@ -19,6 +19,7 @@ from typing import List, Optional
 
 from backend.core.config import get_settings
 from backend.core.logging_config import get_logger
+from backend.services.ocr import bundle
 
 logger = get_logger(__name__)
 
@@ -41,11 +42,14 @@ class OCRUnavailableError(RuntimeError):
 
 _tesseract_checked = False
 _tesseract_available = False
+# Which copy was chosen - reported, so "OCR works" can be told apart from
+# "OCR works because this machine happens to have Tesseract installed".
+_tesseract_source = "none"
 
 
 def _resolve_tesseract() -> bool:
     """Locate the tesseract binary once and configure pytesseract."""
-    global _tesseract_checked, _tesseract_available
+    global _tesseract_checked, _tesseract_available, _tesseract_source
     if _tesseract_checked:
         return _tesseract_available
 
@@ -58,17 +62,29 @@ def _resolve_tesseract() -> bool:
         _tesseract_available = False
         return False
 
-    binary = settings.tesseract_cmd.strip() or shutil.which("tesseract")
+    # An explicit setting wins over everything: someone who names a binary in
+    # .env wants that one. Then the copy carried inside the exe, so a scan is
+    # readable on a PC where nothing was installed. Only then the machine's own.
+    binary = settings.tesseract_cmd.strip()
+    source = "configured"
+
+    if not binary:
+        bundled = bundle.bundled_binary()
+        if bundled:
+            binary, source = bundled, "bundled"
+
+    if not binary:
+        binary = shutil.which("tesseract")
+        source = "on PATH"
+
     if not binary:
         # Standard Windows install locations, checked before giving up.
         for candidate in (
             r"C:\Program Files\Tesseract-OCR\tesseract.exe",
             r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
         ):
-            import os
-
             if os.path.exists(candidate):
-                binary = candidate
+                binary, source = candidate, "installed"
                 break
 
     if not binary:
@@ -76,11 +92,20 @@ def _resolve_tesseract() -> bool:
         _tesseract_available = False
         return False
 
+    # The bundled copy has its language data beside it and nowhere a stock
+    # Tesseract would look, so it has to be told. An existing setting is left
+    # alone: that is someone pointing at their own data on purpose.
+    if source == "bundled" and not os.environ.get("TESSDATA_PREFIX"):
+        tessdata = bundle.bundled_tessdata()
+        if tessdata:
+            os.environ["TESSDATA_PREFIX"] = tessdata
+
     pytesseract.pytesseract.tesseract_cmd = binary
     try:
         version = pytesseract.get_tesseract_version()
-        logger.info("Tesseract %s ready at %s", version, binary)
+        logger.info("Tesseract %s ready at %s (%s)", version, binary, source)
         _tesseract_available = True
+        _tesseract_source = source
     except Exception as exc:  # pytesseract raises several unrelated types here
         logger.info("Tesseract found at %s but is not runnable: %s", binary, exc)
         _tesseract_available = False
@@ -183,14 +208,19 @@ def ocr_availability() -> dict:
         "enabled": settings.enabled,
         "configured_engine": settings.engine,
         "tesseract_available": tesseract,
+        "tesseract_source": _tesseract_source,
         "paddleocr_available": paddle,
         "windows_available": windows,
         "any_available": tesseract or paddle or windows,
         "language": settings.language,
         "install_hint": (
-            "Install Tesseract from https://github.com/UB-Mannheim/tesseract/wiki, "
-            "then set TESSERACT_CMD in .env if it is not on PATH. On Windows, adding an OCR language "
-            "in Settings > Time & language > Language also works."
+            "Tesseract is carried inside the program; nothing needs installing."
+            if _tesseract_source == "bundled"
+            else (
+                "Install Tesseract from https://github.com/UB-Mannheim/tesseract/wiki, "
+                "then set TESSERACT_CMD in .env if it is not on PATH. On Windows, adding an OCR "
+                "language in Settings > Time & language > Language also works."
+            )
         ),
     }
 
