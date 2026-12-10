@@ -16,6 +16,7 @@
 | Health checks | **25 / 25** |
 | End-to-end CV read | **37 / 37** · 29m02s · on this binary |
 | End-to-end scanned read | **17 / 17** · 26m02s · on this binary, with nothing installed reachable |
+| The first run on a clean PC | **every check passed** — on a second PC that had neither Ollama nor Tesseract |
 
 The exe inside `CV.zip` is byte-identical to `dist\LocalATS.exe`, so the rows
 above measure what actually ships — and both end-to-end reads have now been
@@ -138,6 +139,7 @@ was free. That does not affect the results above, but see §4.
 | 28 | Put Tesseract in the bundle | ✅ Done — see §9; 34 files, 13/13 checks in the artefact, 1,018 tests |
 | 29 | Read one CV through the new exe | ✅ Done — 9 Dec 16:15, 29m02s, 37/37 on the shipping binary, same figures again |
 | 30 | Read a scanned CV through the new exe | ✅ Done — 10 Dec 11:14, 26m02s, 17/17, recognition from the bundle with nothing installed reachable |
+| 31 | Check the first run on a PC that never had it | ✅ Done — 10 Dec, a clean second PC, every check passed and none skipped: §9 |
 
 ---
 
@@ -610,11 +612,15 @@ happens. A tester who expects seconds will report a hang on their first file.
 
 **What has not been tested, stated plainly.** Every measurement in this report
 was taken on one machine — the one in §1 — with Ollama already installed and the
-model already pulled. The first-run path on a clean PC has been *simulated*
-faithfully (`PATH` scrubbed, `LOCALAPPDATA` pointed at an empty folder, input
-closed, and nothing was fetched) but never actually carried out on a machine
-that had neither. That is the gap a tester closes on their first launch, and the
-one thing worth watching closely when they do.
+model already pulled. The first-run path was *simulated* here faithfully (`PATH`
+scrubbed, `LOCALAPPDATA` pointed at an empty folder, input closed, and nothing
+was fetched), and it has since been carried out for real on a second PC that had
+neither: every check passed, and none came back not applicable (§9).
+
+What that run deliberately stops short of is reading a real CV on that machine,
+which needs Ollama, a model and about half an hour. So the half-hour figure and
+the 16 GB above are still measured on one machine only — the first-run path is
+not.
 
 ---
 
@@ -688,10 +694,11 @@ unpacked was taken and made to read a scan.
 | A page with no text layer | **0 characters** extractable the ordinary way |
 | That same page, through the unpacked copy | **all three lines read back**, with nothing installed reachable |
 
-**13 of 13.** The one thing this does not prove is the case it was built for: a
-machine that has never had Tesseract installed. Short of a second PC, a bare
-`PATH` and a resolution order that reaches the bundled copy first are as close
-as this machine can get.
+**13 of 13.** The one thing this could not prove is the case it was built for:
+a machine that has never had Tesseract installed. A bare `PATH` and a resolution
+order that reaches the bundled copy first were as close as this machine could
+get. That case has since been closed on a second PC, further down this
+section.
 
 ### And the whole way through, 10 December 11:14
 
@@ -724,6 +731,36 @@ than findings: it printed `seniority=None` where the stored value is `Senior`,
 and counted "4 skills" where it had actually counted the four category names
 over seven skills. Both were checked against the database directly, which is
 what the figures above come from.
+
+### On a PC that never had it, 10 December
+
+Everything above was measured on the machine that built the exe, where Tesseract
+was installed anyway. Scrubbing `PATH` is a good imitation of a clean PC, but it
+is an imitation: the files are still on the disk. So the case the bundling
+exists for was checked where it actually counts.
+
+`first-run-check.ps1` (repo root) was run on a second PC and the result reported
+back. It records whether that PC is in fact clean before it checks anything
+else, because a pass means nothing otherwise, and it installs and downloads
+nothing.
+
+| | |
+|---|---|
+| Was that PC clean | **yes** — neither Ollama nor Tesseract on it |
+| Checks reported not applicable | **0** — so every section ran, thirteen checks rather than the eleven this machine can reach |
+| Result | **every check passed, none failed** |
+
+So, on a machine with no other copy to find: the exe started, recognition
+reported `"tesseract_source": "bundled"` and resolved inside its own unpacked
+folder, the bundled binary read text drawn on that PC, the launcher named its
+download and installed nothing when given no answer, and stopping left nothing
+running.
+
+Two honest notes about this one. It is the only result in this report not taken
+here — it is that machine's own tally, written to `first-run-report.txt` beside
+the exe, reported back rather than measured by me. And it does not include a CV
+read: that needs Ollama, a model and half an hour, which is why the script
+leaves it out.
 
 ### What this cost, and one thing it caught
 
@@ -764,7 +801,9 @@ with nothing installed reachable: a page of pure pixels became a candidate in
 26m02s, with the spaced phone number, the certification code, both employers'
 dates, 11.42 years of experience derived from those dates, and all five of the
 document's skills (§9). The one prerequisite a tester used to have to go and
-find is gone, at a cost of 36 MB.
+find is gone, at a cost of 36 MB. That claim no longer rests on a scrubbed
+`PATH` either: the first-run check has been run on a second PC with neither
+Ollama nor Tesseract on it, and every check passed with none skipped.
 
 **Search is the part that has changed since.** Two defects that made ordinary
 searches useless are fixed, and fixing them exposed a third that no API-level
