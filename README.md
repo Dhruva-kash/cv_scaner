@@ -517,7 +517,7 @@ rather than a new discovery:
 | Skill matching | RapidFuzz |
 | Settings and validation | Pydantic 2 |
 | Packaging | PyInstaller, one file, no installer |
-| Tests | pytest — 1,000 automated tests |
+| Tests | pytest — 1,018 automated tests |
 
 ---
 
@@ -1197,8 +1197,14 @@ Scan `cv_uploads/samples` to run the whole pipeline against them.
 ## 31. Tests
 
 ```bash
-python -m pytest tests/ -q
+python -X utf8 -m pytest -q
 ```
+
+`-X utf8` is what CI runs and what `CLAUDE.md` specifies. On Python 3.11 the
+interpreter otherwise reads and writes files in the machine's own code page,
+and this suite handles Norwegian names and whatever encoding a CV arrives in.
+The suite passes either way on a machine whose code page copes; the flag is
+what stops that being a question.
 
 1,018 tests, no model server needed: anything requiring a model response uses
 a fake provider, and every test runs against a throwaway database.
