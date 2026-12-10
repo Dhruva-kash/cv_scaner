@@ -644,6 +644,7 @@ cv_scaner/
 ├── data/                     SQLite database and saved settings
 ├── cv_uploads/               default CV folder, includes generated samples
 ├── exports/                  generated Excel workbooks
+├── first-run-check.ps1       checks a built exe on a PC that has never had it
 ├── .env.example
 ├── requirements.txt
 ├── docker-compose.yml
@@ -1235,6 +1236,34 @@ is the only thing that keeps that true.
 
 The suite runs in a throwaway sandbox: it never reads your `.env` or saved
 settings, never opens your database, and never contacts your model server.
+
+### Checking a built exe on a PC that has never had it
+
+One thing cannot be tested on the machine that built the exe: what happens on a
+PC with no Ollama and no Tesseract. Every check here passes on a developer's
+machine whether or not the bundling actually works, because that machine has
+the pieces installed anyway.
+
+`first-run-check.ps1` is for that. Copy it next to `LocalATS.exe` on the other
+PC and run it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\first-run-check.ps1
+```
+
+It installs nothing and downloads nothing. It records whether that PC is in
+fact clean — because a pass means nothing otherwise — then checks that the exe
+starts, that recognition reports `"tesseract_source": "bundled"` and resolves
+inside its own unpacked folder, that the bundled copy reads text drawn on that
+machine, that the Ollama offer names its download and installs nothing when
+given no answer, and that stopping leaves nothing running. It writes
+`first-run-report.txt`.
+
+It leaves a Local ATS you already have open alone: it records which processes
+existed before it started and only stops its own.
+
+What it does not cover is reading a real CV, which needs Ollama and a model and
+takes about half an hour.
 
 ---
 
