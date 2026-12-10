@@ -15,20 +15,15 @@
 | Launcher window test | **passes on this binary** — page in 23 s, survives the window closing, stops clean |
 | Health checks | **25 / 25** |
 | End-to-end CV read | **37 / 37** · 29m02s · on this binary |
+| End-to-end scanned read | **17 / 17** · 26m02s · on this binary, with nothing installed reachable |
 
 The exe inside `CV.zip` is byte-identical to `dist\LocalATS.exe`, so the rows
-above measure what actually ships — and the 37-check CV read has now been taken
-on this binary too, not inherited from a predecessor: 9 December 16:15, 29m02s,
-37 of 37, with the same 8.0 years, the same twelve skills and the same 91.3 as
-the two builds before it (§4).
-
-One thing is still worth saying exactly rather than loosely. The **scanned-CV
-read** was taken on the 30 November binary, and the path a scan travels *has*
-since changed: recognition no longer runs whatever Tesseract the machine has
-but the copy inside the exe. That change is measured directly in §9 — the
-bundled copy reading a page no text can be extracted from — rather than left to
-be assumed. What has not been repeated is the full scanned CV read end to end
-through the model on this binary.
+above measure what actually ships — and both end-to-end reads have now been
+taken on this binary rather than inherited from a predecessor. The 37-check
+`.docx` read: 9 December 16:15, 29m02s, with the same 8.0 years, the same twelve
+skills and the same 91.3 as the two builds before it (§4). The scanned read: 10
+December 11:14, 26m02s, a page of pure pixels turned into a candidate whose
+every checkable fact matches the document (§9).
 
 > **Rebuilt on 9 December at 15:17**, from a tree whose 1,018 tests pass, to
 > carry Tesseract inside the exe (§9) so a scanned CV can be read on a PC where
@@ -142,6 +137,7 @@ was free. That does not affect the results above, but see §4.
 | 27 | Read one CV through the new exe | ✅ Done — 9 Dec 12:53, 28m33s, 37/37, identical figures to 1 December |
 | 28 | Put Tesseract in the bundle | ✅ Done — see §9; 34 files, 13/13 checks in the artefact, 1,018 tests |
 | 29 | Read one CV through the new exe | ✅ Done — 9 Dec 16:15, 29m02s, 37/37 on the shipping binary, same figures again |
+| 30 | Read a scanned CV through the new exe | ✅ Done — 10 Dec 11:14, 26m02s, 17/17, recognition from the bundle with nothing installed reachable |
 
 ---
 
@@ -300,6 +296,15 @@ extracts **0 characters** from it, so recognition is the only way in.
 
 Every fact survived the scan, including the spaced phone number and the
 certification code `NS-EN ISO 9606-1`.
+
+**Read again on the shipping exe, 10 December 11:14** — 26m02s, 17 of 17 checks,
+with recognition coming from inside the exe and nothing installed reachable. The
+full result is in §9; the short of it is that a page of pure pixels became a
+candidate whose every checkable fact matches the document. The original 30
+November document is gone with the scratchpad it lived in, so this was rebuilt
+from the facts recorded above — which means the 999-character figure is not
+comparable (this page carries more text, and recognised 1,222) while every fact
+it had to recover is.
 
 ---
 
@@ -688,6 +693,38 @@ machine that has never had Tesseract installed. Short of a second PC, a bare
 `PATH` and a resolution order that reaches the bundled copy first are as close
 as this machine can get.
 
+### And the whole way through, 10 December 11:14
+
+Recognition working is not the same as a scanned CV working. The text that comes
+out of a picture is not clean text — it carries the odd wrong character — and
+the model has to read *that*. So the whole path was run on the shipping exe: a
+PDF of pure pixels in, a candidate out, with the server started from an empty
+folder on a `PATH` holding nothing but Windows.
+
+| What it proves | Result |
+|---|---|
+| The engine it chose | `"tesseract_source": "bundled"`, with nothing installed reachable |
+| The document | 247,066 bytes, one page, **0 characters** extractable without recognition |
+| The read | **26m02s**, recorded as `extraction_method: ocr`, `is_scanned: 1`, warning "Scanned PDF read with tesseract OCR." |
+| How good the recognition was | **28 of 28 lines character for character** — 1,222 characters, the only differences double spaces collapsed to single |
+| Name, email, location | `Marit Solberg` · `marit.solberg@example.no` · `Stavanger, Norway` |
+| The spaced phone number | **`+47 938 21 507`** — the space inside a number survived |
+| The certification code | **`NS-EN ISO 9606-1`** exactly, digits, letters and hyphens intact |
+| Both employers, with dates | Rogaland Marine Systems AS `2019-03 – present` · Nordsjo Fabrication AS `2015-08 – 2019-02` |
+| Experience, from dates on a picture | **11.42 years**, 94 months and 43 months, current role marked current |
+| Seniority | **Senior**, from the title |
+| The degree | `MSc Materials Science and Engineering`, NTNU Trondheim, 2015, normalised to **Masters, rank 5** |
+| Skills | **7**, categorised — all five the document lists, plus both languages |
+| Certifications | both, with `IWE International Welding Engineer` dated 2017 |
+
+**17 of 17.** Nothing in this came from a text layer, because there was not one.
+
+Two things in the run's own output were my scripts reading the wrong keys rather
+than findings: it printed `seniority=None` where the stored value is `Senior`,
+and counted "4 skills" where it had actually counted the four category names
+over seven skills. Both were checked against the database directly, which is
+what the figures above come from.
+
 ### What this cost, and one thing it caught
 
 The exe is **36.4 MB larger** — a real cost, paid so that a tester with a
@@ -722,10 +759,12 @@ three builds before it. The bundle checks, the Excel export and the
 double-click launch were all re-run on it too, rather than inherited.
 
 **A scan no longer depends on the machine.** Recognition runs from a copy of
-Tesseract inside the exe, proven in the artefact by making that unpacked copy
-read a page with no text layer while nothing installed was reachable (§9). The
-one prerequisite a tester used to have to go and find is gone, at a cost of
-36 MB.
+Tesseract inside the exe, and the whole path has been run on the shipping binary
+with nothing installed reachable: a page of pure pixels became a candidate in
+26m02s, with the spaced phone number, the certification code, both employers'
+dates, 11.42 years of experience derived from those dates, and all five of the
+document's skills (§9). The one prerequisite a tester used to have to go and
+find is gone, at a cost of 36 MB.
 
 **Search is the part that has changed since.** Two defects that made ordinary
 searches useless are fixed, and fixing them exposed a third that no API-level
