@@ -1,0 +1,3 @@
+- Edit `README.md` for documentation changes, then run `python scripts/build_guide.py` to regenerate the Word guide.
+- Keep the `pip-audit -r requirements.txt --strict` audit in the build; it is checked in CI.
+- Run tests with `python -X utf8 -m pytest -q`; they use a sandbox database and a fake model provider.
